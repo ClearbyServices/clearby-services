@@ -25,6 +25,9 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "https://clearbyservices.com",
   },
+  verification: {
+    google: "M57LNW8XbHQy30wmtqu8jTdhFAbAv0lvwCQIxr4D4z4",
+  },
 };
 
 export default function RootLayout({
@@ -42,7 +45,7 @@ export default function RootLayout({
         image: "https://clearbyservices.com/Dark-favcon.png",
         url: "https://clearbyservices.com",
         telephone: "+91-7020112146",
-        email: "contact@clearbyresearch.com",
+        email: "contact@clearbyservices.com",
         address: {
           "@type": "PostalAddress",
           streetAddress:
