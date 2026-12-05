@@ -166,7 +166,7 @@ export default function Header() {
           className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-action)] transition-colors"
         >
           <Mail className="w-3.5 h-3.5 text-[var(--accent-action)]" />
-          <span>contact@clearbyresearch.com</span>
+          <span>contact@clearbyservices.com</span>
         </a>
 
         <div className="h-4 w-px bg-[var(--border-color)]"></div>
