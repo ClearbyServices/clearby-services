@@ -5,6 +5,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BackToTop from "@/components/BackToTop";
+import CampaignChromeGate from "./1-rupee-plan/CampaignChromeGate";
 
 // Load the modern Sans font for body text
 const inter = Inter({
@@ -113,9 +114,13 @@ export default function RootLayout({
             style={{ display: "none", visibility: "hidden" }}
           />
         </noscript>
-        <Header />
+        <CampaignChromeGate>
+          <Header />
+        </CampaignChromeGate>
         <main className="flex-grow">{children}</main>
-        <Footer />
+        <CampaignChromeGate>
+          <Footer />
+        </CampaignChromeGate>
         <BackToTop />
       </body>
     </html>
