@@ -542,14 +542,7 @@ export default function CampaignLanding() {
                 <Icon name="phone" size={18} />
                 <a href={CONTACT_INFO.phoneHref}>{CONTACT_INFO.phoneDisplay}</a>
               </li>
-              <li>
-                <Icon name="pin" size={18} />
-                <span>
-                  VJ Indilife Sus-Pashan Road,<br />
-                  Vardayani Society, Sutarwadi,<br />
-                  Pashan Pune, Maharashtra 411021
-                </span>
-              </li>
+
             </ul>
           </div>
         </div>
