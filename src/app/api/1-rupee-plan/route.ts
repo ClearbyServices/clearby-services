@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
+import { supabase } from '@/lib/supabase'; // Update path if your supabase.ts is in another folder
 
 function escapeHtml(value: string) {
   return value
@@ -10,26 +11,30 @@ function escapeHtml(value: string) {
     .replace(/'/g, '&#39;');
 }
 
-export async function POST(request: Request) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    console.error('RESEND_API_KEY is not configured in environment variables.');
-    return NextResponse.json(
-      { success: false, error: 'Email service is not configured on the server.' },
-      { status: 500 }
-    );
-  }
+const VALID_GOALS = new Set([
+  'More enquiries',
+  'Brand awareness',
+  'Footfall or bookings',
+  'Admissions',
+]);
 
+export async function POST(request: Request) {
   let body: Record<string, unknown>;
 
   try {
     const parsed: unknown = await request.json();
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return NextResponse.json({ success: false, error: 'Request body must be a JSON object.' }, { status: 400 });
+      return NextResponse.json(
+        { success: false, error: 'Request body must be a JSON object.' },
+        { status: 400 }
+      );
     }
     body = parsed as Record<string, unknown>;
   } catch {
-    return NextResponse.json({ success: false, error: 'Request body must be valid JSON.' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Request body must be valid JSON.' },
+      { status: 400 }
+    );
   }
 
   const field = (name: string) => {
@@ -41,19 +46,44 @@ export async function POST(request: Request) {
     fullName: field('fullName'),
     businessName: field('businessName'),
     phone: field('phone'),
-    email: field('email'),
+    email: field('email').toLowerCase(),
     city: field('city'),
     industry: field('industry'),
     socialLink: field('socialLink'),
     mainGoal: field('mainGoal'),
+    utmSource: field('utmSource') || 'meta_ads',
+    utmMedium: field('utmMedium') || null,
+    utmCampaign: field('utmCampaign') || null,
   };
 
-  const requiredFields = ['fullName', 'businessName', 'phone', 'email', 'city', 'industry', 'mainGoal'] as const;
+  const requiredFields = [
+    'fullName',
+    'businessName',
+    'phone',
+    'email',
+    'city',
+    'industry',
+    'mainGoal',
+  ] as const;
   const missingFields = requiredFields.filter((name) => !lead[name]);
 
   if (missingFields.length > 0) {
     return NextResponse.json(
       { success: false, error: `Missing required fields: ${missingFields.join(', ')}.` },
+      { status: 400 }
+    );
+  }
+
+  if (!VALID_GOALS.has(lead.mainGoal)) {
+    return NextResponse.json(
+      { success: false, error: 'Invalid main goal selected.' },
+      { status: 400 }
+    );
+  }
+
+  if (body.agreedToTerms === false) {
+    return NextResponse.json(
+      { success: false, error: 'You must agree to the Terms & Conditions.' },
       { status: 400 }
     );
   }
@@ -65,7 +95,45 @@ export async function POST(request: Request) {
       : phoneDigits;
 
   if (!/^[6-9]\d{9}$/.test(indianPhone)) {
-    return NextResponse.json({ success: false, error: 'Phone must be a valid 10-digit Indian mobile number.' }, { status: 400 });
+    return NextResponse.json(
+      { success: false, error: 'Phone must be a valid 10-digit Indian mobile number.' },
+      { status: 400 }
+    );
+  }
+
+  const formattedPhone = `+91${indianPhone}`;
+
+  // 1. Insert into Supabase
+  const { error: dbError } = await supabase.from('one_rupee_plan_leads').insert([
+    {
+      full_name: lead.fullName,
+      business_name: lead.businessName,
+      phone: formattedPhone,
+      email: lead.email,
+      city: lead.city,
+      industry: lead.industry,
+      social_or_website_url: lead.socialLink || null,
+      main_goal: lead.mainGoal,
+      agreed_to_terms: true,
+      utm_source: lead.utmSource,
+      utm_medium: lead.utmMedium,
+      utm_campaign: lead.utmCampaign,
+    },
+  ]);
+
+  if (dbError) {
+    console.error('Supabase failed to insert campaign lead:', dbError);
+    return NextResponse.json(
+      { success: false, error: 'Unable to save your request right now. Please try again.' },
+      { status: 500 }
+    );
+  }
+
+  // 2. Send Email Notification via Resend
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.error('RESEND_API_KEY is not configured; lead saved to Supabase without email alert.');
+    return NextResponse.json({ success: true }, { status: 200 });
   }
 
   const fields: Array<[string, string]> = [
@@ -91,7 +159,7 @@ export async function POST(request: Request) {
   const resend = new Resend(apiKey);
 
   try {
-    const { error } = await resend.emails.send({
+    const { error: emailError } = await resend.emails.send({
       from: 'Clearby Services Leads <onboarding@resend.dev>',
       to: [recipientEmail],
       replyTo: lead.email,
@@ -105,14 +173,12 @@ export async function POST(request: Request) {
       `,
     });
 
-    if (error) {
-      console.error('Resend failed to send campaign lead:', error);
-      return NextResponse.json({ success: false, error: 'Unable to send your request right now.' }, { status: 500 });
+    if (emailError) {
+      console.error('Resend failed to send campaign lead (lead saved in Supabase):', emailError);
     }
-
-    return NextResponse.json({ success: true }, { status: 200 });
   } catch (error) {
-    console.error('Error sending campaign lead:', error);
-    return NextResponse.json({ success: false, error: 'Unable to send your request right now.' }, { status: 500 });
+    console.error('Error sending campaign lead email (lead saved in Supabase):', error);
   }
+
+  return NextResponse.json({ success: true }, { status: 200 });
 }

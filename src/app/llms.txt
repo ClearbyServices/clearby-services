@@ -1,0 +1,40 @@
+import { NextResponse } from "next/server";
+
+const HOMEPAGE_MARKDOWN = `# Clearby Services — Digital Marketing & Tech Agency in Pune
+
+Clearby Services is an AI-powered digital marketing, software engineering, and business growth agency in Pune, India. We combine SEO (AEO & GEO), performance marketing, social media, branding, web/software development, and multilingual AI calling (English, Hindi, Marathi) into one connected growth plan.
+
+- **Website:** https://clearbyservices.com
+- **Phone:** +91-7020112146 / +91-9503184448
+- **Email:** contact@clearbyservices.com
+- **Address:** VJ Indilife, Sus-Pashan Road, Vardayani Society, Sutarwadi, Pashan, Pune, Maharashtra 411021, India
+
+## Core Services
+
+1. **Digital Marketing** — SEO, AEO & GEO, Social Media Marketing, Influencer Marketing, Content Marketing, Local SEO (GMB)
+2. **Performance Marketing** — Google Ads (PPC), Meta Ads, LinkedIn & YouTube Ads, Lead Generation, Email/SMS/WhatsApp & Voice Call Marketing
+3. **AI Solutions** — Multilingual AI Calling (English, Hindi, Marathi), AI Video, AI Voice Over, AI Graphics & Content
+4. **Business Consulting** — Business Setup, Business Growth, Marketing Strategy, Brand Strategy
+5. **Branding & Design** — Logo & Brand Identity, Visiting Cards, Brochures, Company Profiles, Banners & Hoardings
+6. **Web & Software** — Website Design, React.js / Next.js Development, WordPress, E-commerce, Mobile Apps, Custom Software, UI/UX Design
+7. **Photography & Video Production** — Corporate Films, Event Photography & Live Streaming, Model & Portrait Photography
+
+## Key Pages
+
+- [Home](https://clearbyservices.com/)
+- [All Services](https://clearbyservices.com/services)
+- [Our Work](https://clearbyservices.com/work)
+- [About Us](https://clearbyservices.com/about)
+- [Blog](https://clearbyservices.com/blog)
+- [Book a Free Consultation](https://clearbyservices.com/contact)
+`;
+
+export async function GET() {
+  return new NextResponse(HOMEPAGE_MARKDOWN, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Cache-Control": "public, max-age=3600, s-maxage=86400",
+    },
+  });
+}
