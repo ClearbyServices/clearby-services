@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { Resend } from 'resend';
-import { supabase } from '@/lib/supabase'; // Update path if your supabase.ts is in another folder
+import { supabase } from '@/lib/supabaseClient'; // Update path if your supabase.ts is in another folder
 
 function escapeHtml(value: string) {
   return value
