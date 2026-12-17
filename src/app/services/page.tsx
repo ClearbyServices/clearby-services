@@ -1,12 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import ServicesFilters from "@/components/ServicesFilters";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
-);
+import { supabase } from "@/lib/supabaseClient";
 
 interface SupabaseServiceRow {
   slug: string;

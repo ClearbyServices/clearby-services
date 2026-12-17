@@ -1,24 +1,48 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from 'next/link';
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { 
-  ChevronDown, Menu, X, PhoneCall, Sun, Moon, ArrowRight, Mail, 
-  Megaphone, MonitorSmartphone, Code, Smartphone, Layers, RefreshCw, Box, Briefcase, ExternalLink
+import {
+  ChevronDown,
+  Menu,
+  X,
+  PhoneCall,
+  Sun,
+  Moon,
+  ArrowRight,
+  Mail,
+  Megaphone,
+  MonitorSmartphone,
+  Code,
+  Smartphone,
+  Layers,
+  RefreshCw,
+  Box,
+  Briefcase,
+  ExternalLink,
+  Building2,
+  HeartPulse,
+  Hotel,
+  GraduationCap,
+  Factory,
+  Gem,
+  Sparkles,
 } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL || "",
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || ""
-);
+import { supabase } from "@/lib/supabaseClient";
 
 interface ServiceItem {
   slug: string;
   title: string;
   desc?: string;
   category: string;
+}
+
+interface IndustryItem {
+  slug: string;
+  name: string;
+  short_description?: string;
+  image?: string;
 }
 
 export default function Header() {
@@ -29,32 +53,52 @@ export default function Header() {
 
   // Supabase fetched services & active category tab state
   const [services, setServices] = useState<ServiceItem[]>([]);
-  const [activeCategory, setActiveCategory] = useState<string>("Digital Marketing");
+  const [activeCategory, setActiveCategory] =
+    useState<string>("Digital Marketing");
+
+  // Supabase fetched industries & active hover preview state
+  const [industries, setIndustries] = useState<IndustryItem[]>([]);
+  const [activeIndustry, setActiveIndustry] = useState<IndustryItem | null>(
+    null
+  );
 
   useEffect(() => {
-    async function fetchServices() {
-      const { data, error } = await supabase
-        .from('services')
-        .select('slug, title, sub_menu, category, intro_paragraphs, menu_order')
-        .order('menu_order', { ascending: true });
+    async function fetchNavigationData() {
+      const [servicesRes, industriesRes] = await Promise.all([
+        supabase
+          .from("services")
+          .select("slug, title, sub_menu, category, intro_paragraphs, menu_order")
+          .order("menu_order", { ascending: true }),
+        supabase
+          .from("industries")
+          .select("slug, name, short_description, image, menu_order")
+          .order("menu_order", { ascending: true }),
+      ]);
 
-      if (data && !error) {
-        const formatted = data.map((item) => ({
+      if (servicesRes.data && !servicesRes.error) {
+        const formatted = servicesRes.data.map((item) => ({
           slug: item.slug,
           title: item.sub_menu || item.title,
           category: item.category || "Other Services",
-          desc: item.intro_paragraphs?.[0] || "Professional solution tailored to your business goals."
+          desc:
+            item.intro_paragraphs?.[0] ||
+            "Professional solution tailored to your business goals.",
         }));
         setServices(formatted);
-
-        // Set initial active category if available
         if (formatted.length > 0) {
           setActiveCategory(formatted[0].category);
         }
       }
+
+      if (industriesRes.data && !industriesRes.error) {
+        setIndustries(industriesRes.data);
+        if (industriesRes.data.length > 0) {
+          setActiveIndustry(industriesRes.data[0]);
+        }
+      }
     }
 
-    fetchServices();
+    fetchNavigationData();
   }, []);
 
   useEffect(() => {
@@ -65,9 +109,9 @@ export default function Header() {
     return () => clearTimeout(timer);
   }, []);
 
-  // STEP 13: Expose WebMCP Tools to in-browser agents on page load (properly typed)
+  // Expose WebMCP Tools to in-browser agents on page load
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'modelContext' in navigator) {
+    if (typeof window !== "undefined" && "modelContext" in navigator) {
       try {
         const modelContextNavigator = navigator as Navigator & {
           modelContext?: {
@@ -75,32 +119,37 @@ export default function Header() {
               name: string;
               description: string;
               inputSchema: Record<string, unknown>;
-              execute: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
+              execute: (
+                args: Record<string, unknown>
+              ) => Promise<Record<string, unknown>>;
             }) => void;
           };
         };
 
         modelContextNavigator.modelContext?.registerTool({
           name: "book_consultation_inquiry",
-          description: "Submits a consultation inquiry or contact request to [Clearby Services](https://clearbyservices.com/).",
+          description:
+            "Submits a consultation inquiry or contact request to Clearby Services (https://clearbyservices.com/).",
           inputSchema: {
             type: "object",
             properties: {
               name: { type: "string" },
               email: { type: "string" },
               phone: { type: "string" },
-              message: { type: "string" }
+              message: { type: "string" },
             },
-            required: ["name", "email"]
+            required: ["name", "email"],
           },
           execute: async (args: Record<string, unknown>) => {
-            const clientName = typeof args.name === 'string' ? args.name : 'Client';
-            const clientEmail = typeof args.email === 'string' ? args.email : '';
-            return { 
-              success: true, 
-              message: `Consultation inquiry successfully registered for ${clientName}. We will contact you at ${clientEmail}.` 
+            const clientName =
+              typeof args.name === "string" ? args.name : "Client";
+            const clientEmail =
+              typeof args.email === "string" ? args.email : "";
+            return {
+              success: true,
+              message: `Consultation inquiry successfully registered for ${clientName}. We will contact you at ${clientEmail}.`,
             };
-          }
+          },
         });
       } catch (e) {
         console.error("WebMCP registration error:", e);
@@ -127,14 +176,17 @@ export default function Header() {
   };
 
   const isActive = (path: string) => pathname === path;
+  const isSectionActive = (prefix: string) => pathname.startsWith(prefix);
 
-  // Unique categories list for left sidebar
-  const categories = Array.from(new Set(services.map(s => s.category)));
+  // Unique categories list for Services left sidebar
+  const categories = Array.from(new Set(services.map((s) => s.category)));
 
   // Filtered solutions for the selected category tab
-  const currentSolutions = services.filter(s => s.category === activeCategory);
+  const currentSolutions = services.filter(
+    (s) => s.category === activeCategory
+  );
 
-  // Icon mapping for categories
+  // Icon mapping for Service categories
   const getCategoryIcon = (category: string) => {
     const cat = category.toLowerCase();
     if (cat.includes("market")) return <Megaphone className="w-4 h-4" />;
@@ -146,13 +198,24 @@ export default function Header() {
     return <Layers className="w-4 h-4" />;
   };
 
+  // Icon mapping for Industries
+  const getIndustryIcon = (slug: string) => {
+    if (slug.includes("real-estate")) return <Building2 className="w-4 h-4" />;
+    if (slug.includes("healthcare")) return <HeartPulse className="w-4 h-4" />;
+    if (slug.includes("hotel")) return <Hotel className="w-4 h-4" />;
+    if (slug.includes("education")) return <GraduationCap className="w-4 h-4" />;
+    if (slug.includes("manufacturing")) return <Factory className="w-4 h-4" />;
+    if (slug.includes("jewellery")) return <Gem className="w-4 h-4" />;
+    if (slug.includes("salon")) return <Sparkles className="w-4 h-4" />;
+    return <Briefcase className="w-4 h-4" />;
+  };
+
   return (
     <header className="w-full bg-[var(--bg-primary)] border-b border-[var(--border-color)] sticky top-0 z-[100] transition-colors duration-200 flex flex-col">
-      
       {/* TOP ACTION BAR */}
       <div className="hidden xl:flex justify-end items-center gap-6 px-4 sm:px-6 lg:px-8 py-2.5 border-b border-[var(--border-color)] bg-[var(--card-bg)]">
-        <a 
-          href="tel:+917020112146" 
+        <a
+          href="tel:+917020112146"
           className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-action)] transition-colors"
         >
           <PhoneCall className="w-3.5 h-3.5 text-[var(--accent-action)] animate-pulse" />
@@ -161,8 +224,8 @@ export default function Header() {
 
         <div className="h-4 w-px bg-[var(--border-color)]"></div>
 
-        <a 
-          href="mailto:contact@clearbyresearch.com" 
+        <a
+          href="mailto:contact@clearbyservices.com"
           className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-action)] transition-colors"
         >
           <Mail className="w-3.5 h-3.5 text-[var(--accent-action)]" />
@@ -177,9 +240,14 @@ export default function Header() {
           aria-label="Toggle Theme"
         >
           {darkMode ? (
-            <><Sun className="w-3.5 h-3.5" /> Light Mode</>
+            <>
+              <Sun className="w-3.5 h-3.5" /> Light Mode
+            </>
           ) : (
-            <><Moon className="w-3.5 h-3.5 text-[var(--accent-action)]" /> Dark Mode</>
+            <>
+              <Moon className="w-3.5 h-3.5 text-[var(--accent-action)]" /> Dark
+              Mode
+            </>
           )}
         </button>
       </div>
@@ -187,41 +255,52 @@ export default function Header() {
       {/* MAIN NAVIGATION BAR */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
         <div className="flex justify-between items-center h-20">
-
           <div className="flex items-center shrink-0">
             <Link href="/" className="flex items-center gap-3 group">
-              <img 
-                src={darkMode ? "/Dark-favcon.png" : "/light-favcon.png"} 
-                alt="[Clearby Services Logo](https://clearbyservices.com/)" 
-                className="w-14 h-14 object-contain rounded-md shadow-sm group-hover:scale-105 transition-transform" 
+              <img
+                src={darkMode ? "/Dark-favcon.png" : "/light-favcon.png"}
+                alt="Clearby Services Logo"
+                className="w-14 h-14 object-contain rounded-md shadow-sm group-hover:scale-105 transition-transform"
               />
               <div className="flex flex-col">
                 <span className="text-lg sm:text-xl font-serif font-bold text-[var(--text-primary)] leading-tight group-hover:text-[var(--accent-action)] transition">
-                  Clearby <span className="text-[var(--accent-action)]">Services</span>
+                  Clearby{" "}
+                  <span className="text-[var(--accent-action)]">Services</span>
                 </span>
-                <span className="text-[10px] tracking-widest text-[var(--text-body)] uppercase font-sans">Digital Marketing & Tech Agency</span>
+                <span className="text-[10px] tracking-widest text-[var(--text-body)] uppercase font-sans">
+                  Digital Marketing & Tech Agency
+                </span>
               </div>
             </Link>
           </div>
 
           <nav className="hidden xl:flex items-center space-x-8 text-sm font-bold text-[var(--text-primary)]">
-            
-            {/* Mega Menu Dropdown */}
+            {/* Services Mega Menu Dropdown */}
             <div className="relative group py-8 -my-8 cursor-pointer">
-              <Link href="/services" className={`transition flex items-center gap-1 ${isActive("/services") ? "text-[var(--accent-action)]" : "hover:text-[var(--accent-action)]"}`}>
+              <Link
+                href="/services"
+                className={`transition flex items-center gap-1 ${
+                  isSectionActive("/services")
+                    ? "text-[var(--accent-action)]"
+                    : "hover:text-[var(--accent-action)]"
+                }`}
+              >
                 Services
                 <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
               </Link>
-              
+
               {/* 3-Column Interactive Mega Menu Dropdown */}
               <div className="absolute top-[calc(100%-8px)] left-1/2 -translate-x-1/2 w-[1100px] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl hidden group-hover:flex z-[110] overflow-hidden">
-                
                 {/* COLUMN 1: Categories Sidebar */}
                 <div className="w-[300px] bg-[var(--card-bg)] border-r border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
                   <div>
-                    <h3 className="text-base font-serif font-bold text-[var(--text-primary)] mb-1">Our Services</h3>
-                    <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">Incubating a culture of innovation & creativity</p>
-                    
+                    <h3 className="text-base font-serif font-bold text-[var(--text-primary)] mb-1">
+                      Our Services
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">
+                      Incubating a culture of innovation & creativity
+                    </p>
+
                     <div className="space-y-1.5">
                       {categories.map((cat, idx) => (
                         <button
@@ -229,12 +308,18 @@ export default function Header() {
                           onMouseEnter={() => setActiveCategory(cat)}
                           onClick={() => setActiveCategory(cat)}
                           className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                            activeCategory === cat 
-                              ? 'bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm' 
-                              : 'text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5'
+                            activeCategory === cat
+                              ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
+                              : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5"
                           }`}
                         >
-                          <span className={`${activeCategory === cat ? 'text-[var(--accent-action)]' : 'text-[var(--text-body)]'}`}>
+                          <span
+                            className={`${
+                              activeCategory === cat
+                                ? "text-[var(--accent-action)]"
+                                : "text-[var(--text-body)]"
+                            }`}
+                          >
                             {getCategoryIcon(cat)}
                           </span>
                           <span className="truncate">{cat}</span>
@@ -246,12 +331,14 @@ export default function Header() {
 
                 {/* COLUMN 2: Solutions Grid (Scrollable) */}
                 <div className="flex-1 p-8 bg-[var(--bg-primary)] overflow-y-auto max-h-[500px]">
-                  <div className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest mb-6">Solutions</div>
-                  
+                  <div className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest mb-6">
+                    Solutions
+                  </div>
+
                   <div className="grid grid-cols-2 gap-x-8 gap-y-6">
                     {currentSolutions.map((srv, idx) => (
-                      <Link 
-                        key={idx} 
+                      <Link
+                        key={idx}
                         href={`/services/${srv.slug}`}
                         className="group/item block"
                       >
@@ -269,8 +356,12 @@ export default function Header() {
                 {/* COLUMN 3: Engagement Models / CTA */}
                 <div className="w-[300px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
                   <div>
-                    <h3 className="text-sm font-serif font-bold text-[var(--text-primary)] mb-1">Engagement Models</h3>
-                    <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">Flexible Partnerships. Predictable Outcomes.</p>
+                    <h3 className="text-sm font-serif font-bold text-[var(--text-primary)] mb-1">
+                      Engagement Models
+                    </h3>
+                    <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">
+                      Flexible Partnerships. Predictable Outcomes.
+                    </p>
 
                     <div className="space-y-4">
                       <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
@@ -278,8 +369,13 @@ export default function Header() {
                           <Briefcase className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs font-bold text-[var(--text-primary)] mb-0.5">Staff Augmentation</h4>
-                          <p className="text-[10px] text-[var(--text-body)] opacity-80 leading-tight">Access top-tier talent on demand: Dedicated, Hourly, or Flexible.</p>
+                          <h4 className="text-xs font-bold text-[var(--text-primary)] mb-0.5">
+                            Staff Augmentation
+                          </h4>
+                          <p className="text-[10px] text-[var(--text-body)] opacity-80 leading-tight">
+                            Access top-tier talent on demand: Dedicated, Hourly,
+                            or Flexible.
+                          </p>
                         </div>
                       </div>
 
@@ -288,45 +384,191 @@ export default function Header() {
                           <Layers className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="text-xs font-bold text-[var(--text-primary)] mb-0.5">Project-Based Delivery</h4>
-                          <p className="text-[10px] text-[var(--text-body)] opacity-80 leading-tight">End-to-end ownership of outcomes with full-cycle delivery.</p>
+                          <h4 className="text-xs font-bold text-[var(--text-primary)] mb-0.5">
+                            Project-Based Delivery
+                          </h4>
+                          <p className="text-[10px] text-[var(--text-body)] opacity-80 leading-tight">
+                            End-to-end ownership of outcomes with full-cycle
+                            delivery.
+                          </p>
                         </div>
                       </div>
                     </div>
                   </div>
 
                   <div className="pt-6 border-t border-[var(--border-color)] mt-6">
-                    <Link 
-                      href="/contact" 
+                    <Link
+                      href="/contact"
                       className="w-full bg-[var(--accent-action)] text-[var(--bg-primary)] text-center text-xs font-bold py-2.5 px-3 rounded-xl hover:opacity-90 transition shadow-md flex items-center justify-center gap-1.5"
                     >
                       <span>Discuss Your Project</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
-
                 </div>
-
               </div>
             </div>
 
-            <Link href="/work" className={`transition py-2 ${isActive("/work") ? "text-[var(--text-primary)] font-bold border-b-2 border-[var(--accent-action)]" : "text-[var(--text-body)] hover:text-[var(--accent-action)]"}`}>Work</Link>
-            <Link href="/about" className={`transition py-2 ${isActive("/about") ? "text-[var(--text-primary)] font-bold border-b-2 border-[var(--accent-action)]" : "text-[var(--text-body)] hover:text-[var(--accent-action)]"}`}>About Us</Link>
-            <Link href="/blog" className={`transition py-2 ${isActive("/blog") ? "text-[var(--text-primary)] font-bold border-b-2 border-[var(--accent-action)]" : "text-[var(--text-body)] hover:text-[var(--accent-action)]"}`}>Blog</Link>
+            {/* Interactive Industries Mega Menu */}
+            <div className="relative group py-8 -my-8 cursor-pointer">
+              <Link
+                href="/industries"
+                className={`transition flex items-center gap-1 ${
+                  isSectionActive("/industries")
+                    ? "text-[var(--accent-action)]"
+                    : "text-[var(--text-body)] hover:text-[var(--accent-action)]"
+                }`}
+              >
+                Industries
+                <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
+              </Link>
+
+              <div className="absolute top-[calc(100%-8px)] left-1/2 -translate-x-1/2 w-[780px] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl hidden group-hover:flex z-[110] overflow-hidden">
+                {/* LEFT: Interactive Industry List */}
+                <div className="flex-1 p-6">
+                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--border-color)]">
+                    <span className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest">
+                      Industries We Serve
+                    </span>
+                    <Link
+                      href="/industries"
+                      className="text-xs font-bold text-[var(--accent-action)] hover:underline flex items-center gap-1"
+                    >
+                      View All <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {industries.map((ind) => {
+                      const isHovered = activeIndustry?.slug === ind.slug;
+                      return (
+                        <Link
+                          key={ind.slug}
+                          href={`/industries/${ind.slug}`}
+                          onMouseEnter={() => setActiveIndustry(ind)}
+                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl transition-all ${
+                            isHovered
+                              ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
+                              : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5 border border-transparent"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`p-2 rounded-lg shrink-0 transition-colors ${
+                                isHovered
+                                  ? "bg-[var(--accent-action)] text-[var(--bg-primary)]"
+                                  : "bg-[var(--card-bg)] text-[var(--accent-action)]"
+                              }`}
+                            >
+                              {getIndustryIcon(ind.slug)}
+                            </span>
+                            <span className="text-xs font-bold truncate">
+                              {ind.name}
+                            </span>
+                          </div>
+                          <ArrowRight
+                            className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                              isHovered
+                                ? "translate-x-0.5 text-[var(--accent-action)]"
+                                : "opacity-40"
+                            }`}
+                          />
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* RIGHT: Live Preview Card */}
+                <div className="w-[320px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
+                  {activeIndustry ? (
+                    <>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-3">
+                          Featured Sector
+                        </span>
+                        {activeIndustry.image && (
+                          <div className="aspect-[16/10] w-full rounded-xl overflow-hidden border border-[var(--border-color)] mb-4 bg-[var(--bg-primary)]">
+                            <img
+                              src={activeIndustry.image}
+                              alt={activeIndustry.name}
+                              className="w-full h-full object-cover transition-transform duration-500"
+                            />
+                          </div>
+                        )}
+                        <h4 className="text-base font-serif font-bold text-[var(--text-primary)] mb-2">
+                          {activeIndustry.name}
+                        </h4>
+                        <p className="text-xs text-[var(--text-body)] opacity-85 leading-relaxed font-normal">
+                          {activeIndustry.short_description}
+                        </p>
+                      </div>
+
+                      <div className="pt-5 mt-5 border-t border-[var(--border-color)]">
+                        <Link
+                          href={`/industries/${activeIndustry.slug}`}
+                          className="w-full bg-[var(--accent-action)] text-[var(--bg-primary)] text-center text-xs font-bold py-2.5 px-3 rounded-xl hover:opacity-90 transition shadow-md flex items-center justify-center gap-1.5"
+                        >
+                          <span>Explore {activeIndustry.name}</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-[var(--text-body)] opacity-70">
+                      Hover an industry to preview our strategy.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <Link
+              href="/work"
+              className={`transition py-2 ${
+                isActive("/work")
+                  ? "text-[var(--text-primary)] font-bold border-b-2 border-[var(--accent-action)]"
+                  : "text-[var(--text-body)] hover:text-[var(--accent-action)]"
+              }`}
+            >
+              Work
+            </Link>
+            <Link
+              href="/about"
+              className={`transition py-2 ${
+                isActive("/about")
+                  ? "text-[var(--text-primary)] font-bold border-b-2 border-[var(--accent-action)]"
+                  : "text-[var(--text-body)] hover:text-[var(--accent-action)]"
+              }`}
+            >
+              About Us
+            </Link>
+            <Link
+              href="/blog"
+              className={`transition py-2 ${
+                isActive("/blog")
+                  ? "text-[var(--text-primary)] font-bold border-b-2 border-[var(--accent-action)]"
+                  : "text-[var(--text-body)] hover:text-[var(--accent-action)]"
+              }`}
+            >
+              Blog
+            </Link>
           </nav>
 
           <div className="hidden xl:flex items-center space-x-3">
-             <a 
-              href="https://clearbypolitical.com/" 
-              target="_blank" 
+            <a
+              href="https://clearbypolitical.com/"
+              target="_blank"
               rel="noopener noreferrer"
               className="bg-[var(--card-bg)] border border-orange-500/40 text-[var(--text-primary)] px-4 py-2.5 text-sm font-bold rounded-xl hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all duration-300 shadow-sm hover:shadow-[0_0_15px_rgba(249,115,22,0.4)] flex items-center gap-1.5 group"
             >
-              <span className="group-hover:translate-x-0.5 transition-transform">Clearby Political</span>
+              <span className="group-hover:translate-x-0.5 transition-transform">
+                Clearby Political
+              </span>
               <ExternalLink className="w-3.5 h-3.5 text-orange-500 group-hover:text-white transition-colors" />
             </a>
-             <Link 
-              href="/contact" 
+            <Link
+              href="/contact"
               className="bg-[var(--text-primary)] text-[var(--bg-primary)] px-6 py-2.5 text-sm font-bold rounded-xl hover:bg-[var(--accent-action)] hover:text-white transition-colors shadow-sm"
             >
               Book Consultation
@@ -339,36 +581,50 @@ export default function Header() {
               className="p-2 rounded-full bg-[var(--card-bg)] text-[var(--text-primary)] cursor-pointer border border-[var(--border-color)] hover:border-[var(--accent-action)]"
               aria-label="Toggle Theme"
             >
-              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4 text-[var(--accent-action)]" />}
+              {darkMode ? (
+                <Sun className="w-4 h-4" />
+              ) : (
+                <Moon className="w-4 h-4 text-[var(--accent-action)]" />
+              )}
             </button>
-            <button 
+            <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="text-[var(--text-primary)] p-2 focus:outline-none cursor-pointer"
               aria-label="Toggle Menu"
             >
-              {mobileMenuOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
+              {mobileMenuOpen ? (
+                <X className="w-7 h-7" />
+              ) : (
+                <Menu className="w-7 h-7" />
+              )}
             </button>
           </div>
-
         </div>
       </div>
 
       {/* MOBILE MENU DRAWER */}
       {mobileMenuOpen && (
         <div className="xl:hidden absolute top-full left-0 w-full bg-[var(--bg-primary)] border-b border-[var(--border-color)] shadow-2xl max-h-[85vh] overflow-y-auto px-6 py-6 space-y-4 z-[110] text-[var(--text-primary)]">
+          {/* Mobile Services */}
           <div>
-            <button 
+            <button
               onClick={() => toggleSection("services")}
               className="w-full flex justify-between items-center text-sm font-bold py-2 hover:text-[var(--accent-action)] cursor-pointer"
             >
               <span>Services Catalog</span>
-              <ChevronDown className={`w-4 h-4 transition-transform ${openSection === "services" ? "rotate-180" : ""}`} />
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${
+                  openSection === "services" ? "rotate-180" : ""
+                }`}
+              />
             </button>
 
             {openSection === "services" && (
               <div className="pl-3 pt-2 space-y-4 border-l-2 border-[var(--accent-action)] ml-2 my-2 text-xs">
                 {categories.map((cat, gIdx) => {
-                  const catServices = services.filter(s => s.category === cat);
+                  const catServices = services.filter(
+                    (s) => s.category === cat
+                  );
                   return (
                     <div key={gIdx}>
                       <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-2">
@@ -377,13 +633,15 @@ export default function Header() {
                       <ul className="space-y-2 pl-1">
                         {catServices.map((srv, sIdx) => (
                           <li key={sIdx}>
-                            <Link 
-                              href={`/services/${srv.slug}`} 
+                            <Link
+                              href={`/services/${srv.slug}`}
                               onClick={() => setMobileMenuOpen(false)}
                               className="text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent-action)] flex flex-col py-0.5"
                             >
                               <span>{srv.title}</span>
-                              <span className="text-[10px] opacity-70 font-normal">{srv.desc}</span>
+                              <span className="text-[10px] opacity-70 font-normal">
+                                {srv.desc}
+                              </span>
                             </Link>
                           </li>
                         ))}
@@ -395,37 +653,105 @@ export default function Header() {
             )}
           </div>
 
-          <Link href="/work" onClick={() => setMobileMenuOpen(false)} className="block text-sm font-bold py-2 hover:text-[var(--accent-action)]">Work / Portfolio</Link>
-          <Link href="/about" onClick={() => setMobileMenuOpen(false)} className="block text-sm font-bold py-2 hover:text-[var(--accent-action)]">About Us</Link>
-          <Link href="/blog" onClick={() => setMobileMenuOpen(false)} className="block text-sm font-bold py-2 hover:text-[var(--accent-action)]">Blog</Link>
+          {/* Mobile Industries */}
+          <div>
+            <button
+              onClick={() => toggleSection("industries")}
+              className="w-full flex justify-between items-center text-sm font-bold py-2 hover:text-[var(--accent-action)] cursor-pointer"
+            >
+              <span>Industries</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${
+                  openSection === "industries" ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {openSection === "industries" && (
+              <div className="pl-3 pt-2 space-y-2 border-l-2 border-[var(--accent-action)] ml-2 my-2 text-xs">
+                <Link
+                  href="/industries"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="block text-xs font-bold text-[var(--accent-action)] py-1"
+                >
+                  All Industries →
+                </Link>
+                <ul className="space-y-2 pl-1">
+                  {industries.map((ind) => (
+                    <li key={ind.slug}>
+                      <Link
+                        href={`/industries/${ind.slug}`}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="flex items-start gap-2.5 py-1 text-[var(--text-primary)] hover:text-[var(--accent-action)]"
+                      >
+                        <span className="text-[var(--accent-action)] mt-0.5">
+                          {getIndustryIcon(ind.slug)}
+                        </span>
+                        <span className="flex flex-col">
+                          <span className="text-xs font-semibold">
+                            {ind.name}
+                          </span>
+                          <span className="text-[10px] opacity-70 font-normal">
+                            {ind.short_description}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <Link
+            href="/work"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold py-2 hover:text-[var(--accent-action)]"
+          >
+            Work / Portfolio
+          </Link>
+          <Link
+            href="/about"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold py-2 hover:text-[var(--accent-action)]"
+          >
+            About Us
+          </Link>
+          <Link
+            href="/blog"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block text-sm font-bold py-2 hover:text-[var(--accent-action)]"
+          >
+            Blog
+          </Link>
 
           <div className="pt-6 pb-2 space-y-3">
-            <a 
-              href="tel:+917020112146" 
+            <a
+              href="tel:+917020112146"
               className="flex items-center justify-center gap-2 w-full bg-[var(--card-bg)] border border-[var(--border-color)] py-3 text-sm font-semibold rounded-lg text-[var(--text-primary)] hover:border-[var(--accent-action)] transition-colors"
             >
               <PhoneCall className="w-4 h-4 text-[var(--accent-action)]" />
               <span>Call: +91-7020112146</span>
             </a>
-            <a 
-              href="mailto:contact@clearbyresearch.com" 
+            <a
+              href="mailto:contact@clearbyservices.com"
               className="flex items-center justify-center gap-2 w-full bg-[var(--card-bg)] border border-[var(--border-color)] py-3 text-sm font-semibold rounded-lg text-[var(--text-primary)] hover:border-[var(--accent-action)] transition-colors"
             >
               <Mail className="w-4 h-4 text-[var(--accent-action)]" />
-              <span>contact@clearbyresearch.com</span>
+              <span>contact@clearbyservices.com</span>
             </a>
-            <a 
-              href="https://clearbypolitical.com/" 
-              target="_blank" 
+            <a
+              href="https://clearbypolitical.com/"
+              target="_blank"
               rel="noopener noreferrer"
               className="flex justify-center items-center gap-2 w-full bg-[var(--card-bg)] border border-orange-500/50 text-[var(--text-primary)] py-3 text-sm font-bold rounded-lg hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all duration-300 shadow-sm"
             >
               <span>Clearby Political</span>
               <ExternalLink className="w-4 h-4 text-orange-500 group-hover:text-white" />
             </a>
-            <Link 
-              href="/contact" 
-              onClick={() => setMobileMenuOpen(false)} 
+            <Link
+              href="/contact"
+              onClick={() => setMobileMenuOpen(false)}
               className="flex justify-center items-center gap-2 w-full bg-[var(--accent-action)] text-[var(--bg-primary)] py-3 text-sm font-bold rounded-lg shadow-md hover:opacity-90"
             >
               Book a Consultation

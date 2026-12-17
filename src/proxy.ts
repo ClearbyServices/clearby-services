@@ -31,7 +31,7 @@ AI-powered digital marketing, software engineering, and business growth agency i
 - [Book a Free Consultation](https://clearbyservices.com/contact)
 `;
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const acceptHeader = request.headers.get("accept") || "";
 
   // Serve clean Markdown when requested by AI agents
