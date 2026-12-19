@@ -45,6 +45,17 @@ interface IndustryItem {
   image?: string;
 }
 
+const getFallbackIndustryImage = (slug: string): string => {
+  if (slug.includes("real-estate")) return "/industries/real-estate.png";
+  if (slug.includes("healthcare")) return "/industries/healthcare.png";
+  if (slug.includes("hotel")) return "/industries/hotels.png";
+  if (slug.includes("education")) return "/industries/education.png";
+  if (slug.includes("manufacturing")) return "/industries/manufacturing.png";
+  if (slug.includes("jewellery")) return "/industries/jewellery.png";
+  if (slug.includes("salon")) return "/industries/salons.png";
+  return "/industries/real-estate.png";
+};
+
 export default function Header() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -91,9 +102,13 @@ export default function Header() {
       }
 
       if (industriesRes.data && !industriesRes.error) {
-        setIndustries(industriesRes.data);
-        if (industriesRes.data.length > 0) {
-          setActiveIndustry(industriesRes.data[0]);
+        const normalizedIndustries = industriesRes.data.map((ind) => ({
+          ...ind,
+          image: ind.image || getFallbackIndustryImage(ind.slug),
+        }));
+        setIndustries(normalizedIndustries);
+        if (normalizedIndustries.length > 0) {
+          setActiveIndustry(normalizedIndustries[0]);
         }
       }
     }
@@ -423,8 +438,8 @@ export default function Header() {
                 <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
               </Link>
 
-              <div className="absolute top-[calc(100%-8px)] left-1/2 -translate-x-1/2 w-[780px] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl hidden group-hover:flex z-[110] overflow-hidden">
-                {/* LEFT: Interactive Industry List */}
+              <div className="absolute top-[calc(100%-8px)] left-1/2 -translate-x-1/2 w-[820px] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl hidden group-hover:flex z-[110] overflow-hidden">
+                {/* LEFT: Interactive Industry List with Thumbnails */}
                 <div className="flex-1 p-6">
                   <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--border-color)]">
                     <span className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest">
@@ -438,33 +453,42 @@ export default function Header() {
                     </Link>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-1.5">
+                  <div className="grid grid-cols-1 gap-2">
                     {industries.map((ind) => {
                       const isHovered = activeIndustry?.slug === ind.slug;
+                      const imgSrc =
+                        ind.image || getFallbackIndustryImage(ind.slug);
                       return (
                         <Link
                           key={ind.slug}
                           href={`/industries/${ind.slug}`}
                           onMouseEnter={() => setActiveIndustry(ind)}
-                          className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl transition-all ${
+                          onFocus={() => setActiveIndustry(ind)}
+                          className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl transition-all ${
                             isHovered
                               ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
                               : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5 border border-transparent"
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span
-                              className={`p-2 rounded-lg shrink-0 transition-colors ${
-                                isHovered
-                                  ? "bg-[var(--accent-action)] text-[var(--bg-primary)]"
-                                  : "bg-[var(--card-bg)] text-[var(--accent-action)]"
-                              }`}
-                            >
-                              {getIndustryIcon(ind.slug)}
-                            </span>
-                            <span className="text-xs font-bold truncate">
-                              {ind.name}
-                            </span>
+                            <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[var(--border-color)] shrink-0 bg-[var(--card-bg)]">
+                              <img
+                                src={imgSrc}
+                                alt={ind.name}
+                                className="w-full h-full object-cover"
+                              />
+                              <span className="absolute bottom-0.5 right-0.5 p-0.5 rounded bg-[var(--bg-primary)]/90 text-[var(--accent-action)]">
+                                {getIndustryIcon(ind.slug)}
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <span className="text-xs font-bold truncate block">
+                                {ind.name}
+                              </span>
+                              <span className="text-[10px] text-[var(--text-body)] opacity-75 line-clamp-1 font-normal">
+                                {ind.short_description}
+                              </span>
+                            </div>
                           </div>
                           <ArrowRight
                             className={`w-3.5 h-3.5 shrink-0 transition-transform ${
@@ -480,22 +504,23 @@ export default function Header() {
                 </div>
 
                 {/* RIGHT: Live Preview Card */}
-                <div className="w-[320px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
+                <div className="w-[330px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
                   {activeIndustry ? (
                     <>
                       <div>
                         <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-3">
                           Featured Sector
                         </span>
-                        {activeIndustry.image && (
-                          <div className="aspect-[16/10] w-full rounded-xl overflow-hidden border border-[var(--border-color)] mb-4 bg-[var(--bg-primary)]">
-                            <img
-                              src={activeIndustry.image}
-                              alt={activeIndustry.name}
-                              className="w-full h-full object-cover transition-transform duration-500"
-                            />
-                          </div>
-                        )}
+                        <div className="aspect-[4/3] w-full rounded-xl overflow-hidden border border-[var(--border-color)] mb-4 bg-[var(--bg-primary)]">
+                          <img
+                            src={
+                              activeIndustry.image ||
+                              getFallbackIndustryImage(activeIndustry.slug)
+                            }
+                            alt={activeIndustry.name}
+                            className="w-full h-full object-cover transition-transform duration-500"
+                          />
+                        </div>
                         <h4 className="text-base font-serif font-bold text-[var(--text-primary)] mb-2">
                           {activeIndustry.name}
                         </h4>
@@ -676,22 +701,27 @@ export default function Header() {
                 >
                   All Industries →
                 </Link>
-                <ul className="space-y-2 pl-1">
+                <ul className="space-y-2.5 pl-1">
                   {industries.map((ind) => (
                     <li key={ind.slug}>
                       <Link
                         href={`/industries/${ind.slug}`}
                         onClick={() => setMobileMenuOpen(false)}
-                        className="flex items-start gap-2.5 py-1 text-[var(--text-primary)] hover:text-[var(--accent-action)]"
+                        className="flex items-center gap-3 py-1 text-[var(--text-primary)] hover:text-[var(--accent-action)]"
                       >
-                        <span className="text-[var(--accent-action)] mt-0.5">
-                          {getIndustryIcon(ind.slug)}
-                        </span>
-                        <span className="flex flex-col">
-                          <span className="text-xs font-semibold">
+                        <img
+                          src={ind.image || getFallbackIndustryImage(ind.slug)}
+                          alt={ind.name}
+                          className="w-11 h-11 rounded-lg object-cover border border-[var(--border-color)] shrink-0"
+                        />
+                        <span className="flex flex-col min-w-0">
+                          <span className="text-xs font-semibold flex items-center gap-1.5">
+                            <span className="text-[var(--accent-action)]">
+                              {getIndustryIcon(ind.slug)}
+                            </span>
                             {ind.name}
                           </span>
-                          <span className="text-[10px] opacity-70 font-normal">
+                          <span className="text-[10px] opacity-70 font-normal line-clamp-2">
                             {ind.short_description}
                           </span>
                         </span>

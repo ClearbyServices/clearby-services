@@ -7,6 +7,53 @@ import ContactForm from "@/components/ContactForm";
 import FaqAccordion from "@/components/FaqAccordion";
 import { supabase } from "@/lib/supabaseClient";
 
+const CATEGORY_IMAGE_MAP: Record<string, string> = {
+  "digital marketing": "/services/Digital-Marketing.png",
+  "performance marketing": "/services/Performance-Marketing.png",
+  "performance marketing & lead generation": "/services/Performance-Marketing.png",
+  "business consulting": "/services/Business-Consulting.png",
+  "branding & design": "/services/Branding-Design.png",
+  "technology & development": "/services/Technology-Development.png",
+  "video & media": "/services/Video-Media.png",
+};
+
+function getServiceImage(category?: string, imageUrl?: string | null): string {
+  if (imageUrl && imageUrl.trim().length > 0) {
+    return imageUrl;
+  }
+
+  const normalized = (category || "").trim().toLowerCase();
+  if (CATEGORY_IMAGE_MAP[normalized]) {
+    return CATEGORY_IMAGE_MAP[normalized];
+  }
+
+  if (normalized.includes("market") && !normalized.includes("performance")) {
+    return "/services/Digital-Marketing.png";
+  }
+  if (normalized.includes("performance") || normalized.includes("lead")) {
+    return "/services/Performance-Marketing.png";
+  }
+  if (normalized.includes("consult")) {
+    return "/services/Business-Consulting.png";
+  }
+  if (normalized.includes("brand") || normalized.includes("design")) {
+    return "/services/Branding-Design.png";
+  }
+  if (
+    normalized.includes("tech") ||
+    normalized.includes("dev") ||
+    normalized.includes("web") ||
+    normalized.includes("software")
+  ) {
+    return "/services/Technology-Development.png";
+  }
+  if (normalized.includes("video") || normalized.includes("media")) {
+    return "/services/Video-Media.png";
+  }
+
+  return "/services/Digital-Marketing.png";
+}
+
 interface ServiceData {
   slug: string;
   title: string;
@@ -16,6 +63,7 @@ interface ServiceData {
   schemaJson?: Record<string, unknown> | null;
   subMenu?: string;
   category: string;
+  imageUrl: string;
   h1: string;
   introParagraphs: string[];
   featuresSection: {
@@ -77,6 +125,7 @@ const getService = cache(async (slug: string): Promise<ServiceData | null> => {
     schemaJson: data.schema_json,
     subMenu: data.sub_menu,
     category: data.category,
+    imageUrl: getServiceImage(data.category, data.image_url),
     h1: data.h1 || data.title,
     introParagraphs: data.intro_paragraphs || [],
     featuresSection: data.features_section || { heading: "Key Features", reasons: [] },
@@ -107,9 +156,12 @@ export async function generateMetadata({
     service.introParagraphs[0] ||
     undefined;
   const canonicalUrl =
-  service.canonicalUrl?.trim() ||
-  `https://www.clearbyservices.com/services/${service.slug}`;
-  
+    service.canonicalUrl?.trim() ||
+    `https://www.clearbyservices.com/services/${service.slug}`;
+  const ogImageUrl = service.imageUrl.startsWith("http")
+    ? service.imageUrl
+    : `https://www.clearbyservices.com${service.imageUrl}`;
+
   return {
     title: {
       absolute: title,
@@ -124,6 +176,12 @@ export async function generateMetadata({
       url: canonicalUrl,
       siteName: "Clearby Services",
       type: "website",
+      images: [
+        {
+          url: ogImageUrl,
+          alt: service.h1 || service.title,
+        },
+      ],
     },
   };
 }
@@ -181,7 +239,7 @@ export default async function ServiceDetailPage({
           <span className="text-[var(--text-primary)]">{breadcrumbLabel}</span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           <div className="lg:col-span-7">
             <span className="text-xs font-bold text-[var(--accent-action)] uppercase tracking-widest block mb-2">
               {service.category}
@@ -200,6 +258,16 @@ export default async function ServiceDetailPage({
                 </p>
               ))}
             </div>
+
+            {service.imageUrl && (
+              <div className="p-3 rounded-2xl bg-[var(--card-bg)] border border-[var(--border-color)] shadow-lg overflow-hidden max-w-2xl">
+                <img
+                  src={service.imageUrl}
+                  alt={service.h1 || service.title}
+                  className="w-full h-auto aspect-[16/9] object-cover rounded-xl"
+                />
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-5">
