@@ -2,8 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { 
-  Code, Megaphone, Palette, Cpu, Rocket, Camera, Briefcase, Layout, Layers, ArrowRight 
+import {
+  Code,
+  Megaphone,
+  Palette,
+  Cpu,
+  Rocket,
+  Camera,
+  Briefcase,
+  Layout,
+  Layers,
+  ArrowRight,
 } from "lucide-react";
 
 interface ServiceItem {
@@ -11,55 +20,140 @@ interface ServiceItem {
   title: string;
   sub_menu?: string;
   category: string;
+  h1?: string;
   intro_paragraphs?: string[];
   desc?: string;
+  imageUrl?: string;
 }
+
+const CATEGORY_META: Record<string, { h1: string; image: string; subtitle: string }> = {
+  "digital marketing": {
+    h1: "Digital Marketing Services",
+    image: "/services/Digital-Marketing.png",
+    subtitle: "Search visibility (SEO, AEO & GEO), social media, content, and local discovery built for enquiries.",
+  },
+  "performance marketing & lead generation": {
+    h1: "Performance Marketing & Lead Generation",
+    image: "/services/Performance-Marketing.png",
+    subtitle: "Paid acquisition across Google, Meta, and direct channels focused on calls, bookings, and pipeline.",
+  },
+  "business consulting": {
+    h1: "Business Consulting & Advisory",
+    image: "/services/Business-Consulting.png",
+    subtitle: "Practical growth roadmaps, startup setup guidance, and go-to-market planning.",
+  },
+  "branding & design": {
+    h1: "Branding & Design",
+    image: "/services/Branding-Design.png",
+    subtitle: "Cohesive identities, UI/UX systems, collateral, and print-ready brand assets.",
+  },
+  "technology & development": {
+    h1: "Technology & Development",
+    image: "/services/Technology-Development.png",
+    subtitle: "Web platforms, full-stack engineering, e-commerce, mobile apps, and automation.",
+  },
+  "video & media": {
+    h1: "Video & Media Production",
+    image: "/services/Video-Media.png",
+    subtitle: "Commercial shoots, corporate films, event coverage, and visual storytelling.",
+  },
+};
 
 export default function ServicesFilters({ services = [] }: { services?: ServiceItem[] }) {
   const safeServices = Array.isArray(services) ? services : [];
   const [activeFilter, setActiveFilter] = useState("All");
 
-  // Extract unique categories safely and clean them up
   const uniqueCategories = Array.from(
-    new Set(safeServices.map(s => s.category?.trim()).filter(Boolean))
+    new Set(safeServices.map((s) => s.category?.trim()).filter(Boolean))
   ) as string[];
 
-  const filters = ['All', ...uniqueCategories];
+  const filters = ["All", ...uniqueCategories];
 
-  // Filter services safely handling case sensitivity and exact matching
-  const filteredServices = activeFilter === 'All' 
-    ? safeServices 
-    : safeServices.filter(service => 
-        service.category?.trim().toLowerCase() === activeFilter.trim().toLowerCase()
-      );
+  const filteredServices =
+    activeFilter === "All"
+      ? safeServices
+      : safeServices.filter(
+          (service) =>
+            service.category?.trim().toLowerCase() === activeFilter.trim().toLowerCase()
+        );
 
-  // Dynamically assign icons based on the category name
+  const normalizedFilter = activeFilter.trim().toLowerCase();
+  const activeMeta = CATEGORY_META[normalizedFilter];
+  const heroHeading =
+    activeFilter === "All"
+      ? "Services & Solutions"
+      : activeMeta?.h1 || filteredServices[0]?.h1 || activeFilter;
+  const heroImage =
+    activeFilter === "All"
+      ? null
+      : activeMeta?.image || filteredServices[0]?.imageUrl || "/services/Digital-Marketing.png";
+  const heroSubtitle =
+    activeFilter === "All"
+      ? null
+      : activeMeta?.subtitle || filteredServices[0]?.desc || null;
+
   const getCategoryIcon = (category: string = "") => {
     const cat = category.toLowerCase();
-    if (cat.includes("tech") || cat.includes("dev") || cat.includes("web") || cat.includes("app")) return <Code className="w-5 h-5" />;
-    if (cat.includes("market") || cat.includes("seo") || cat.includes("lead")) return <Megaphone className="w-5 h-5" />;
-    if (cat.includes("ai") || cat.includes("automation") || cat.includes("data")) return <Cpu className="w-5 h-5" />;
+    if (cat.includes("tech") || cat.includes("dev") || cat.includes("web") || cat.includes("app"))
+      return <Code className="w-5 h-5" />;
+    if (cat.includes("market") || cat.includes("seo") || cat.includes("lead"))
+      return <Megaphone className="w-5 h-5" />;
+    if (cat.includes("ai") || cat.includes("automation") || cat.includes("data"))
+      return <Cpu className="w-5 h-5" />;
     if (cat.includes("startup") || cat.includes("setup")) return <Rocket className="w-5 h-5" />;
-    if (cat.includes("graphic") || cat.includes("print") || cat.includes("brand")) return <Palette className="w-5 h-5" />;
-    if (cat.includes("ui") || cat.includes("ux") || cat.includes("design")) return <Layout className="w-5 h-5" />;
-    if (cat.includes("photo") || cat.includes("video") || cat.includes("media")) return <Camera className="w-5 h-5" />;
+    if (cat.includes("graphic") || cat.includes("print") || cat.includes("brand"))
+      return <Palette className="w-5 h-5" />;
+    if (cat.includes("ui") || cat.includes("ux") || cat.includes("design"))
+      return <Layout className="w-5 h-5" />;
+    if (cat.includes("photo") || cat.includes("video") || cat.includes("media"))
+      return <Camera className="w-5 h-5" />;
     if (cat.includes("consult")) return <Briefcase className="w-5 h-5" />;
     return <Layers className="w-5 h-5" />;
   };
 
   return (
     <>
+      {/* ACTIVE CATEGORY H1 + IMAGE */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+        <div className="rounded-3xl border border-[var(--border-color)] bg-[var(--card-bg)] p-6 md:p-10 shadow-lg flex flex-col lg:flex-row items-center justify-between gap-8">
+          <div className="text-center lg:text-left max-w-2xl">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--accent-action)] block mb-2">
+              {activeFilter === "All" ? "All Categories" : activeFilter}
+            </span>
+            <h1 className="text-3xl md:text-5xl font-serif font-bold text-[var(--text-primary)] tracking-tight mb-3">
+              {heroHeading}
+            </h1>
+            {heroSubtitle && (
+              <p className="text-sm md:text-base text-[var(--text-body)] opacity-90 leading-relaxed">
+                {heroSubtitle}
+              </p>
+            )}
+          </div>
+
+          {heroImage && (
+            <div className="w-full max-w-sm lg:w-80 shrink-0 rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-primary)] shadow-md">
+              <img
+                src={heroImage}
+                alt={heroHeading}
+                className="w-full h-48 object-cover"
+              />
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* 2. CATEGORY FILTERS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
         <div className="flex flex-wrap justify-center gap-3">
           {filters.map((filter, idx) => (
-            <button 
-              key={idx} 
+            <button
+              key={idx}
+              type="button"
               onClick={() => setActiveFilter(filter)}
               className={`px-5 py-2.5 text-xs font-semibold border rounded-full transition-all duration-300 shadow-sm cursor-pointer ${
-                activeFilter === filter 
-                  ? 'bg-[var(--accent-action)] text-[var(--bg-primary)] border-[var(--accent-action)] shadow-md scale-105' 
-                  : 'bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--accent-action)] hover:text-[var(--accent-action)]'
+                activeFilter === filter
+                  ? "bg-[var(--accent-action)] text-[var(--bg-primary)] border-[var(--accent-action)] shadow-md scale-105"
+                  : "bg-[var(--card-bg)] text-[var(--text-primary)] border-[var(--border-color)] hover:border-[var(--accent-action)] hover:text-[var(--accent-action)]"
               }`}
             >
               {filter}
@@ -73,27 +167,34 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {filteredServices.length > 0 ? (
             filteredServices.map((service, idx) => {
-              // Extract description safely from intro_paragraphs array or fallback to desc string
-              const serviceDescription = 
-                service.intro_paragraphs?.[0] || 
-                service.desc || 
+              const serviceDescription =
+                service.intro_paragraphs?.[0] ||
+                service.desc ||
                 "Professional solution tailored to scale your business operations.";
 
-              // Display sub_menu if present, else fallback to title
               const displayTitle = service.sub_menu || service.title;
 
               return (
-                <div 
-                  key={idx} 
+                <div
+                  key={service.slug || idx}
                   className="bg-[var(--card-bg)] p-8 border border-[var(--border-color)] shadow-xl rounded-2xl flex flex-col justify-between transition-all duration-300 hover:border-[var(--accent-action)] hover:shadow-2xl hover:-translate-y-1.5 group relative overflow-hidden"
                 >
-                  {/* Subtle background glow effect on hover */}
                   <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--accent-action)]/5 rounded-full blur-3xl group-hover:bg-[var(--accent-action)]/10 transition-colors pointer-events-none"></div>
 
                   <div className="relative z-10">
-                    <div className="w-12 h-12 bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--accent-action)] flex items-center justify-center rounded-xl mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300">
-                      {getCategoryIcon(service.category)}
-                    </div>
+                    {service.imageUrl ? (
+                      <div className="w-full h-40 rounded-xl overflow-hidden border border-[var(--border-color)] mb-5 bg-[var(--bg-primary)]">
+                        <img
+                          src={service.imageUrl}
+                          alt={displayTitle}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-12 h-12 bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--accent-action)] flex items-center justify-center rounded-xl mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300">
+                        {getCategoryIcon(service.category)}
+                      </div>
+                    )}
                     <span className="text-[10px] font-bold text-[var(--accent-action)] tracking-widest mb-3 uppercase block">
                       {service.category || "General"}
                     </span>
@@ -104,9 +205,9 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
                       {serviceDescription}
                     </p>
                   </div>
-                  
-                  <Link 
-                    href={`/services/${service.slug}`} 
+
+                  <Link
+                    href={`/services/${service.slug}`}
                     className="relative z-10 inline-flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-action)] transition-colors mt-auto pt-5 border-t border-[var(--border-color)] w-full"
                   >
                     <span>Explore Service</span>
