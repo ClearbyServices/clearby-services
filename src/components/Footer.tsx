@@ -8,10 +8,20 @@ import { supabase } from "@/lib/supabaseClient";
 interface FooterLink {
   name: string;
   href: string;
+  category?: string;
+}
+
+function dedupeLinks(links: FooterLink[]): FooterLink[] {
+  const seen = new Set<string>();
+  return links.filter((item) => {
+    const key = `${item.href}::${item.name.trim().toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export default function Footer() {
-  // Initial state acts as a fallback/skeleton while fetching
   const [industryLinks, setIndustryLinks] = useState<FooterLink[]>([
     { name: "Real Estate", href: "/industries/real-estate-digital-marketing" },
     { name: "Healthcare", href: "/industries/healthcare-digital-marketing" },
@@ -41,11 +51,13 @@ export default function Footer() {
   ]);
 
   useEffect(() => {
+    let active = true;
+
     async function fetchFooterData() {
       const [servicesRes, industriesRes] = await Promise.all([
         supabase
           .from("services")
-          .select("slug, title, sub_menu, menu_order")
+          .select("slug, title, sub_menu, category, menu_order")
           .order("menu_order", { ascending: true }),
         supabase
           .from("industries")
@@ -53,28 +65,53 @@ export default function Footer() {
           .order("menu_order", { ascending: true }),
       ]);
 
-      if (servicesRes.data && !servicesRes.error && servicesRes.data.length > 0) {
-        const mapped = servicesRes.data.map((item) => ({
-          name: item.sub_menu || item.title,
-          href: `/services/${item.slug}`,
-        }));
+      if (!active) return;
 
-        const midPoint = Math.ceil(mapped.length / 2);
-        setColumnThreeServices(mapped.slice(0, midPoint));
-        setColumnFourServices(mapped.slice(midPoint));
+      if (servicesRes.data && !servicesRes.error && servicesRes.data.length > 0) {
+        const mapped = dedupeLinks(
+          servicesRes.data.map((item) => ({
+            name: (item.sub_menu || item.title).trim(),
+            href: `/services/${item.slug}`,
+            category: (item.category || "").toLowerCase(),
+          }))
+        );
+
+        const techAndAi = mapped.filter(
+          (item) =>
+            item.category?.includes("tech") ||
+            item.category?.includes("dev") ||
+            item.category?.includes("ai") ||
+            item.category?.includes("software") ||
+            item.category?.includes("consult")
+        );
+
+        const marketingAndDesign = mapped.filter((item) => !techAndAi.includes(item));
+
+        if (techAndAi.length > 0 && marketingAndDesign.length > 0) {
+          setColumnThreeServices(techAndAi);
+          setColumnFourServices(marketingAndDesign);
+        } else {
+          const midPoint = Math.ceil(mapped.length / 2);
+          setColumnThreeServices(mapped.slice(0, midPoint));
+          setColumnFourServices(mapped.slice(midPoint));
+        }
       }
 
       if (industriesRes.data && !industriesRes.error && industriesRes.data.length > 0) {
-        setIndustryLinks(
+        const mappedIndustries = dedupeLinks(
           industriesRes.data.map((item) => ({
-            name: item.name,
+            name: item.name.trim(),
             href: `/industries/${item.slug}`,
           }))
         );
+        setIndustryLinks(mappedIndustries);
       }
     }
 
     fetchFooterData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const pagesAndLegal = [
@@ -103,14 +140,14 @@ export default function Footer() {
           <div className="col-span-1 md:col-span-4 flex flex-col items-start space-y-6">
             <Link href="/" className="flex items-center gap-3 group">
               <img
-                src="/Dark-favcon.png"
-                alt="Clearby Services Logo"
-                className="w-10 h-10 object-contain rounded-md shadow-sm group-hover:scale-105 transition-transform block dark:hidden [.dark_&]:hidden"
-              />
-              <img
                 src="/light-favcon.png"
                 alt="Clearby Services Logo"
-                className="w-10 h-10 object-contain rounded-md shadow-sm group-hover:scale-105 transition-transform hidden dark:block [.dark_&]:block"
+                className="w-10 h-10 object-contain rounded-md shadow-sm group-hover:scale-105 transition-transform hidden dark:block"
+              />
+              <img
+                src="/Dark-favcon.png"
+                alt="Clearby Services Logo"
+                className="w-10 h-10 object-contain rounded-md shadow-sm group-hover:scale-105 transition-transform block dark:hidden"
               />
               <span className="text-xl font-bold text-[var(--text-primary)] tracking-tight">
                 Clearby <span className="text-[var(--accent-action)]">Services</span>
@@ -215,7 +252,7 @@ export default function Footer() {
           {/* COLUMN 2: Pages & Legal + Industries */}
           <div className="col-span-1 md:col-span-2 flex flex-col">
             <h3 className="text-sm font-bold text-[var(--text-primary)] mb-6 tracking-wide">
-              Pages & Legal
+              Pages &amp; Legal
             </h3>
             <ul className="space-y-3">
               {pagesAndLegal.map((item, idx) => (
@@ -250,7 +287,7 @@ export default function Footer() {
           {/* COLUMN 3: Services (Tech & AI) */}
           <div className="col-span-1 md:col-span-3 flex flex-col">
             <h3 className="text-sm font-bold text-[var(--text-primary)] mb-6 tracking-wide">
-              Services (Tech & AI)
+              Services (Tech &amp; AI)
             </h3>
             <ul className="space-y-2">
               {columnThreeServices.map((item, idx) => (
@@ -269,7 +306,7 @@ export default function Footer() {
           {/* COLUMN 4: Services (Marketing & Design) */}
           <div className="col-span-1 md:col-span-3 flex flex-col">
             <h3 className="text-sm font-bold text-[var(--text-primary)] mb-6 tracking-wide">
-              Services (Marketing & Design)
+              Services (Marketing &amp; Design)
             </h3>
             <ul className="space-y-2">
               {columnFourServices.map((item, idx) => (
