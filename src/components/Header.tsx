@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -36,6 +36,7 @@ interface ServiceItem {
   title: string;
   desc?: string;
   category: string;
+  imageUrl?: string;
 }
 
 interface IndustryItem {
@@ -44,6 +45,8 @@ interface IndustryItem {
   short_description?: string;
   image?: string;
 }
+
+type DesktopMenu = "services" | "industries" | null;
 
 const getFallbackIndustryImage = (slug: string): string => {
   if (slug.includes("real-estate")) return "/industries/real-estate.png";
@@ -56,29 +59,113 @@ const getFallbackIndustryImage = (slug: string): string => {
   return "/industries/real-estate.png";
 };
 
+const getFallbackServiceImage = (category: string): string => {
+  const cat = category.toLowerCase();
+  if (cat.includes("performance") || cat.includes("lead")) {
+    return "/services/Performance-Marketing.png";
+  }
+  if (cat.includes("consult")) return "/services/Business-Consulting.png";
+  if (cat.includes("brand") || cat.includes("design")) {
+    return "/services/Branding-Design.png";
+  }
+  if (
+    cat.includes("tech") ||
+    cat.includes("dev") ||
+    cat.includes("web") ||
+    cat.includes("software")
+  ) {
+    return "/services/Technology-Development.png";
+  }
+  if (cat.includes("video") || cat.includes("media")) {
+    return "/services/Video-Media.png";
+  }
+  return "/services/Digital-Marketing.png";
+};
+
 export default function Header() {
   const pathname = usePathname();
+  const headerRef = useRef<HTMLElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
+  const [activeDesktopMenu, setActiveDesktopMenu] = useState<DesktopMenu>(null);
   const [darkMode, setDarkMode] = useState(true);
 
-  // Supabase fetched services & active category tab state
   const [services, setServices] = useState<ServiceItem[]>([]);
-  const [activeCategory, setActiveCategory] =
-    useState<string>("Digital Marketing");
+  const [activeCategory, setActiveCategory] = useState<string>("Digital Marketing");
 
-  // Supabase fetched industries & active hover preview state
   const [industries, setIndustries] = useState<IndustryItem[]>([]);
-  const [activeIndustry, setActiveIndustry] = useState<IndustryItem | null>(
-    null
-  );
+  const [activeIndustry, setActiveIndustry] = useState<IndustryItem | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const openMenu = (menu: DesktopMenu) => {
+    clearCloseTimer();
+    setActiveDesktopMenu(menu);
+  };
+
+  const scheduleCloseMenu = () => {
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setActiveDesktopMenu(null);
+    }, 160);
+  };
 
   useEffect(() => {
+    setActiveDesktopMenu(null);
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
+  useEffect(() => {
+    if (!activeDesktopMenu) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveDesktopMenu(null);
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+        setActiveDesktopMenu(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleMouseDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleMouseDown);
+    };
+  }, [activeDesktopMenu]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    let active = true;
+
     async function fetchNavigationData() {
       const [servicesRes, industriesRes] = await Promise.all([
         supabase
           .from("services")
-          .select("slug, title, sub_menu, category, intro_paragraphs, menu_order")
+          .select("slug, title, sub_menu, category, intro_paragraphs, menu_order, image_url")
           .order("menu_order", { ascending: true }),
         supabase
           .from("industries")
@@ -86,18 +173,26 @@ export default function Header() {
           .order("menu_order", { ascending: true }),
       ]);
 
+      if (!active) return;
+
       if (servicesRes.data && !servicesRes.error) {
-        const formatted = servicesRes.data.map((item) => ({
-          slug: item.slug,
-          title: item.sub_menu || item.title,
-          category: item.category || "Other Services",
-          desc:
-            item.intro_paragraphs?.[0] ||
-            "Professional solution tailored to your business goals.",
-        }));
+        const formatted = servicesRes.data.map((item) => {
+          const category = item.category || "Other Services";
+          return {
+            slug: item.slug,
+            title: item.sub_menu || item.title,
+            category,
+            desc:
+              item.intro_paragraphs?.[0] ||
+              "Professional solution tailored to your business goals.",
+            imageUrl: item.image_url || getFallbackServiceImage(category),
+          };
+        });
         setServices(formatted);
         if (formatted.length > 0) {
-          setActiveCategory(formatted[0].category);
+          setActiveCategory((prev) =>
+            formatted.some((s) => s.category === prev) ? prev : formatted[0].category
+          );
         }
       }
 
@@ -108,23 +203,26 @@ export default function Header() {
         }));
         setIndustries(normalizedIndustries);
         if (normalizedIndustries.length > 0) {
-          setActiveIndustry(normalizedIndustries[0]);
+          setActiveIndustry((prev) =>
+            prev && normalizedIndustries.some((i) => i.slug === prev.slug)
+              ? prev
+              : normalizedIndustries[0]
+          );
         }
       }
     }
 
     fetchNavigationData();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const isDark = document.documentElement.classList.contains("dark");
-      setDarkMode(isDark);
-    }, 0);
-    return () => clearTimeout(timer);
+    const isDark = document.documentElement.classList.contains("dark");
+    setDarkMode(isDark);
   }, []);
 
-  // Expose WebMCP Tools to in-browser agents on page load
   useEffect(() => {
     if (typeof window !== "undefined" && "modelContext" in navigator) {
       try {
@@ -134,9 +232,7 @@ export default function Header() {
               name: string;
               description: string;
               inputSchema: Record<string, unknown>;
-              execute: (
-                args: Record<string, unknown>
-              ) => Promise<Record<string, unknown>>;
+              execute: (args: Record<string, unknown>) => Promise<Record<string, unknown>>;
             }) => void;
           };
         };
@@ -156,10 +252,8 @@ export default function Header() {
             required: ["name", "email"],
           },
           execute: async (args: Record<string, unknown>) => {
-            const clientName =
-              typeof args.name === "string" ? args.name : "Client";
-            const clientEmail =
-              typeof args.email === "string" ? args.email : "";
+            const clientName = typeof args.name === "string" ? args.name : "Client";
+            const clientEmail = typeof args.email === "string" ? args.email : "";
             return {
               success: true,
               message: `Consultation inquiry successfully registered for ${clientName}. We will contact you at ${clientEmail}.`,
@@ -193,15 +287,11 @@ export default function Header() {
   const isActive = (path: string) => pathname === path;
   const isSectionActive = (prefix: string) => pathname.startsWith(prefix);
 
-  // Unique categories list for Services left sidebar
   const categories = Array.from(new Set(services.map((s) => s.category)));
+  const currentSolutions = services.filter((s) => s.category === activeCategory);
+  const activeCategoryImage =
+    currentSolutions[0]?.imageUrl || getFallbackServiceImage(activeCategory);
 
-  // Filtered solutions for the selected category tab
-  const currentSolutions = services.filter(
-    (s) => s.category === activeCategory
-  );
-
-  // Icon mapping for Service categories
   const getCategoryIcon = (category: string) => {
     const cat = category.toLowerCase();
     if (cat.includes("market")) return <Megaphone className="w-4 h-4" />;
@@ -213,7 +303,6 @@ export default function Header() {
     return <Layers className="w-4 h-4" />;
   };
 
-  // Icon mapping for Industries
   const getIndustryIcon = (slug: string) => {
     if (slug.includes("real-estate")) return <Building2 className="w-4 h-4" />;
     if (slug.includes("healthcare")) return <HeartPulse className="w-4 h-4" />;
@@ -226,7 +315,11 @@ export default function Header() {
   };
 
   return (
-    <header className="w-full bg-[var(--bg-primary)] border-b border-[var(--border-color)] sticky top-0 z-[100] transition-colors duration-200 flex flex-col">
+    <header
+      ref={headerRef}
+      onMouseLeave={scheduleCloseMenu}
+      className="w-full bg-[var(--bg-primary)] border-b border-[var(--border-color)] sticky top-0 z-[100] transition-colors duration-200 flex flex-col"
+    >
       {/* TOP ACTION BAR */}
       <div className="hidden xl:flex justify-end items-center gap-6 px-4 sm:px-6 lg:px-8 py-2.5 border-b border-[var(--border-color)] bg-[var(--card-bg)]">
         <a
@@ -260,15 +353,14 @@ export default function Header() {
             </>
           ) : (
             <>
-              <Moon className="w-3.5 h-3.5 text-[var(--accent-action)]" /> Dark
-              Mode
+              <Moon className="w-3.5 h-3.5 text-[var(--accent-action)]" /> Dark Mode
             </>
           )}
         </button>
       </div>
 
       {/* MAIN NAVIGATION BAR */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full relative">
         <div className="flex justify-between items-center h-20">
           <div className="flex items-center shrink-0">
             <Link href="/" className="flex items-center gap-3 group">
@@ -279,273 +371,62 @@ export default function Header() {
               />
               <div className="flex flex-col">
                 <span className="text-lg sm:text-xl font-serif font-bold text-[var(--text-primary)] leading-tight group-hover:text-[var(--accent-action)] transition">
-                  Clearby{" "}
-                  <span className="text-[var(--accent-action)]">Services</span>
+                  Clearby <span className="text-[var(--accent-action)]">Services</span>
                 </span>
                 <span className="text-[10px] tracking-widest text-[var(--text-body)] uppercase font-sans">
-                  Digital Marketing & Tech Agency
+                  Digital Marketing &amp; Tech Agency
                 </span>
               </div>
             </Link>
           </div>
 
           <nav className="hidden xl:flex items-center space-x-8 text-sm font-bold text-[var(--text-primary)]">
-            {/* Services Mega Menu Dropdown */}
-            <div className="relative group py-8 -my-8 cursor-pointer">
+            {/* Services Trigger */}
+            <div
+              onMouseEnter={() => openMenu("services")}
+              className="relative h-20 flex items-center"
+            >
               <Link
                 href="/services"
-                className={`transition flex items-center gap-1 ${
-                  isSectionActive("/services")
+                aria-expanded={activeDesktopMenu === "services"}
+                onFocus={() => openMenu("services")}
+                className={`transition flex items-center gap-1 py-2 ${
+                  isSectionActive("/services") || activeDesktopMenu === "services"
                     ? "text-[var(--accent-action)]"
                     : "hover:text-[var(--accent-action)]"
                 }`}
               >
                 Services
-                <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    activeDesktopMenu === "services" ? "rotate-180" : ""
+                  }`}
+                />
               </Link>
-
-              {/* 3-Column Interactive Mega Menu Dropdown */}
-              <div className="absolute top-[calc(100%-8px)] left-1/2 -translate-x-1/2 w-[1100px] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl hidden group-hover:flex z-[110] overflow-hidden">
-                {/* COLUMN 1: Categories Sidebar */}
-                <div className="w-[300px] bg-[var(--card-bg)] border-r border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
-                  <div>
-                    <h3 className="text-base font-serif font-bold text-[var(--text-primary)] mb-1">
-                      Our Services
-                    </h3>
-                    <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">
-                      Incubating a culture of innovation & creativity
-                    </p>
-
-                    <div className="space-y-1.5">
-                      {categories.map((cat, idx) => (
-                        <button
-                          key={idx}
-                          onMouseEnter={() => setActiveCategory(cat)}
-                          onClick={() => setActiveCategory(cat)}
-                          className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-bold transition-all text-left ${
-                            activeCategory === cat
-                              ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
-                              : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5"
-                          }`}
-                        >
-                          <span
-                            className={`${
-                              activeCategory === cat
-                                ? "text-[var(--accent-action)]"
-                                : "text-[var(--text-body)]"
-                            }`}
-                          >
-                            {getCategoryIcon(cat)}
-                          </span>
-                          <span className="truncate">{cat}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* COLUMN 2: Solutions Grid (Scrollable) */}
-                <div className="flex-1 p-8 bg-[var(--bg-primary)] overflow-y-auto max-h-[500px]">
-                  <div className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest mb-6">
-                    Solutions
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-x-8 gap-y-6">
-                    {currentSolutions.map((srv, idx) => (
-                      <Link
-                        key={idx}
-                        href={`/services/${srv.slug}`}
-                        className="group/item block"
-                      >
-                        <h4 className="text-xs font-bold text-[var(--text-primary)] group-hover/item:text-[var(--accent-action)] transition-colors mb-1">
-                          {srv.title}
-                        </h4>
-                        <p className="text-[11px] text-[var(--text-body)] opacity-80 leading-relaxed line-clamp-2">
-                          {srv.desc}
-                        </p>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-
-                {/* COLUMN 3: Engagement Models / CTA */}
-                <div className="w-[300px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
-                  <div>
-                    <h3 className="text-sm font-serif font-bold text-[var(--text-primary)] mb-1">
-                      Engagement Models
-                    </h3>
-                    <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">
-                      Flexible Partnerships. Predictable Outcomes.
-                    </p>
-
-                    <div className="space-y-4">
-                      <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-                        <div className="p-2 rounded-lg bg-[var(--accent-action)]/10 text-[var(--accent-action)] mt-0.5">
-                          <Briefcase className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h4 className="text-xs font-bold text-[var(--text-primary)] mb-0.5">
-                            Staff Augmentation
-                          </h4>
-                          <p className="text-[10px] text-[var(--text-body)] opacity-80 leading-tight">
-                            Access top-tier talent on demand: Dedicated, Hourly,
-                            or Flexible.
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start gap-3 p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-                        <div className="p-2 rounded-lg bg-[var(--accent-action)]/10 text-[var(--accent-action)] mt-0.5">
-                          <Layers className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h4 className="text-xs font-bold text-[var(--text-primary)] mb-0.5">
-                            Project-Based Delivery
-                          </h4>
-                          <p className="text-[10px] text-[var(--text-body)] opacity-80 leading-tight">
-                            End-to-end ownership of outcomes with full-cycle
-                            delivery.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-6 border-t border-[var(--border-color)] mt-6">
-                    <Link
-                      href="/contact"
-                      className="w-full bg-[var(--accent-action)] text-[var(--bg-primary)] text-center text-xs font-bold py-2.5 px-3 rounded-xl hover:opacity-90 transition shadow-md flex items-center justify-center gap-1.5"
-                    >
-                      <span>Discuss Your Project</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </div>
             </div>
 
-            {/* Interactive Industries Mega Menu */}
-            <div className="relative group py-8 -my-8 cursor-pointer">
+            {/* Industries Trigger */}
+            <div
+              onMouseEnter={() => openMenu("industries")}
+              className="relative h-20 flex items-center"
+            >
               <Link
                 href="/industries"
-                className={`transition flex items-center gap-1 ${
-                  isSectionActive("/industries")
+                aria-expanded={activeDesktopMenu === "industries"}
+                onFocus={() => openMenu("industries")}
+                className={`transition flex items-center gap-1 py-2 ${
+                  isSectionActive("/industries") || activeDesktopMenu === "industries"
                     ? "text-[var(--accent-action)]"
                     : "text-[var(--text-body)] hover:text-[var(--accent-action)]"
                 }`}
               >
                 Industries
-                <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    activeDesktopMenu === "industries" ? "rotate-180" : ""
+                  }`}
+                />
               </Link>
-
-              <div className="absolute top-[calc(100%-8px)] left-1/2 -translate-x-1/2 w-[820px] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl hidden group-hover:flex z-[110] overflow-hidden">
-                {/* LEFT: Interactive Industry List with Thumbnails */}
-                <div className="flex-1 p-6">
-                  <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--border-color)]">
-                    <span className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest">
-                      Industries We Serve
-                    </span>
-                    <Link
-                      href="/industries"
-                      className="text-xs font-bold text-[var(--accent-action)] hover:underline flex items-center gap-1"
-                    >
-                      View All <ArrowRight className="w-3 h-3" />
-                    </Link>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2">
-                    {industries.map((ind) => {
-                      const isHovered = activeIndustry?.slug === ind.slug;
-                      const imgSrc =
-                        ind.image || getFallbackIndustryImage(ind.slug);
-                      return (
-                        <Link
-                          key={ind.slug}
-                          href={`/industries/${ind.slug}`}
-                          onMouseEnter={() => setActiveIndustry(ind)}
-                          onFocus={() => setActiveIndustry(ind)}
-                          className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl transition-all ${
-                            isHovered
-                              ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
-                              : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5 border border-transparent"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[var(--border-color)] shrink-0 bg-[var(--card-bg)]">
-                              <img
-                                src={imgSrc}
-                                alt={ind.name}
-                                className="w-full h-full object-cover"
-                              />
-                              <span className="absolute bottom-0.5 right-0.5 p-0.5 rounded bg-[var(--bg-primary)]/90 text-[var(--accent-action)]">
-                                {getIndustryIcon(ind.slug)}
-                              </span>
-                            </div>
-                            <div className="min-w-0">
-                              <span className="text-xs font-bold truncate block">
-                                {ind.name}
-                              </span>
-                              <span className="text-[10px] text-[var(--text-body)] opacity-75 line-clamp-1 font-normal">
-                                {ind.short_description}
-                              </span>
-                            </div>
-                          </div>
-                          <ArrowRight
-                            className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                              isHovered
-                                ? "translate-x-0.5 text-[var(--accent-action)]"
-                                : "opacity-40"
-                            }`}
-                          />
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* RIGHT: Live Preview Card */}
-                <div className="w-[330px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
-                  {activeIndustry ? (
-                    <>
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-3">
-                          Featured Sector
-                        </span>
-                        <div className="aspect-[4/3] w-full rounded-xl overflow-hidden border border-[var(--border-color)] mb-4 bg-[var(--bg-primary)]">
-                          <img
-                            src={
-                              activeIndustry.image ||
-                              getFallbackIndustryImage(activeIndustry.slug)
-                            }
-                            alt={activeIndustry.name}
-                            className="w-full h-full object-cover transition-transform duration-500"
-                          />
-                        </div>
-                        <h4 className="text-base font-serif font-bold text-[var(--text-primary)] mb-2">
-                          {activeIndustry.name}
-                        </h4>
-                        <p className="text-xs text-[var(--text-body)] opacity-85 leading-relaxed font-normal">
-                          {activeIndustry.short_description}
-                        </p>
-                      </div>
-
-                      <div className="pt-5 mt-5 border-t border-[var(--border-color)]">
-                        <Link
-                          href={`/industries/${activeIndustry.slug}`}
-                          className="w-full bg-[var(--accent-action)] text-[var(--bg-primary)] text-center text-xs font-bold py-2.5 px-3 rounded-xl hover:opacity-90 transition shadow-md flex items-center justify-center gap-1.5"
-                        >
-                          <span>Explore {activeIndustry.name}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="text-xs text-[var(--text-body)] opacity-70">
-                      Hover an industry to preview our strategy.
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
 
             <Link
@@ -617,20 +498,246 @@ export default function Header() {
               className="text-[var(--text-primary)] p-2 focus:outline-none cursor-pointer"
               aria-label="Toggle Menu"
             >
-              {mobileMenuOpen ? (
-                <X className="w-7 h-7" />
-              ) : (
-                <Menu className="w-7 h-7" />
-              )}
+              {mobileMenuOpen ? <X className="w-7 h-7" /> : <Menu className="w-7 h-7" />}
             </button>
           </div>
         </div>
+
+        {/* DESKTOP SERVICES MEGA MENU */}
+        {activeDesktopMenu === "services" && (
+          <div
+            onMouseEnter={() => openMenu("services")}
+            className="hidden xl:flex absolute top-full left-1/2 -translate-x-1/2 w-[min(1100px,calc(100vw-2rem))] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl z-[110] overflow-hidden transition-all duration-150 ease-out"
+          >
+            <div className="w-[300px] bg-[var(--card-bg)] border-r border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
+              <div>
+                <h3 className="text-base font-serif font-bold text-[var(--text-primary)] mb-1">
+                  Our Services
+                </h3>
+                <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-6">
+                  Incubating a culture of innovation &amp; creativity
+                </p>
+
+                <div className="space-y-1.5">
+                  {categories.map((cat, idx) => (
+                    <Link
+                      key={idx}
+                      href={`/services?category=${encodeURIComponent(cat)}`}
+                      onMouseEnter={() => setActiveCategory(cat)}
+                      onClick={() => setActiveDesktopMenu(null)}
+                      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-bold transition-colors text-left cursor-pointer ${
+                        activeCategory === cat
+                          ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
+                          : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5 border border-transparent"
+                      }`}
+                    >
+                      <span
+                        className={
+                          activeCategory === cat
+                            ? "text-[var(--accent-action)]"
+                            : "text-[var(--text-body)]"
+                        }
+                      >
+                        {getCategoryIcon(cat)}
+                      </span>
+                      <span className="truncate">{cat}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex-1 p-8 bg-[var(--bg-primary)] overflow-y-auto max-h-[500px]">
+              <div className="flex items-center justify-between gap-4 mb-6 pb-3 border-b border-[var(--border-color)]">
+                <div className="flex items-center gap-3 min-w-0">
+                  <img
+                    src={activeCategoryImage}
+                    alt={activeCategory}
+                    className="w-12 h-12 rounded-xl object-cover border border-[var(--border-color)] shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block">
+                      Solutions
+                    </span>
+                    <h4 className="text-sm font-serif font-bold text-[var(--text-primary)] truncate">
+                      {activeCategory}
+                    </h4>
+                  </div>
+                </div>
+                <Link
+                  href={`/services?category=${encodeURIComponent(activeCategory)}`}
+                  onClick={() => setActiveDesktopMenu(null)}
+                  className="text-xs font-bold text-[var(--accent-action)] hover:underline flex items-center gap-1 shrink-0"
+                >
+                  Open Category <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-8 gap-y-6">
+                {currentSolutions.map((srv, idx) => (
+                  <Link
+                    key={idx}
+                    href={`/services/${srv.slug}`}
+                    onClick={() => setActiveDesktopMenu(null)}
+                    className="group/item block"
+                  >
+                    <h4 className="text-xs font-bold text-[var(--text-primary)] group-hover/item:text-[var(--accent-action)] transition-colors mb-1">
+                      {srv.title}
+                    </h4>
+                    <p className="text-[11px] text-[var(--text-body)] opacity-80 leading-relaxed line-clamp-2">
+                      {srv.desc}
+                    </p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="w-[300px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
+              <div>
+                <h3 className="text-sm font-serif font-bold text-[var(--text-primary)] mb-1">
+                  Engagement Models
+                </h3>
+                <p className="text-[11px] text-[var(--text-body)] opacity-80 mb-4">
+                  Flexible Partnerships. Predictable Outcomes.
+                </p>
+
+                <div className="aspect-[16/10] w-full rounded-xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-primary)]">
+                  <img
+                    src={activeCategoryImage}
+                    alt={`${activeCategory} engagement preview`}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-5 border-t border-[var(--border-color)] mt-5">
+                <Link
+                  href="/contact"
+                  onClick={() => setActiveDesktopMenu(null)}
+                  className="w-full bg-[var(--accent-action)] text-[var(--bg-primary)] text-center text-xs font-bold py-2.5 px-3 rounded-xl hover:opacity-90 transition shadow-md flex items-center justify-center gap-1.5"
+                >
+                  <span>Discuss Your Project</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* DESKTOP INDUSTRIES MEGA MENU */}
+        {activeDesktopMenu === "industries" && (
+          <div
+            onMouseEnter={() => openMenu("industries")}
+            className="hidden xl:flex absolute top-full left-1/2 -translate-x-1/2 w-[min(860px,calc(100vw-2rem))] bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-2xl rounded-2xl z-[110] overflow-hidden transition-all duration-150 ease-out"
+          >
+            <div className="flex-1 p-6">
+              <div className="flex items-center justify-between mb-4 pb-3 border-b border-[var(--border-color)]">
+                <span className="text-[10px] uppercase font-bold text-[var(--text-body)] tracking-widest">
+                  Industries We Serve
+                </span>
+                <Link
+                  href="/industries"
+                  onClick={() => setActiveDesktopMenu(null)}
+                  className="text-xs font-bold text-[var(--accent-action)] hover:underline flex items-center gap-1"
+                >
+                  View All <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-1 gap-1.5">
+                {industries.map((ind) => {
+                  const isHovered = activeIndustry?.slug === ind.slug;
+                  const imgSrc = ind.image || getFallbackIndustryImage(ind.slug);
+                  return (
+                    <Link
+                      key={ind.slug}
+                      href={`/industries/${ind.slug}`}
+                      onMouseEnter={() => setActiveIndustry(ind)}
+                      onFocus={() => setActiveIndustry(ind)}
+                      onClick={() => setActiveDesktopMenu(null)}
+                      className={`flex items-center justify-between gap-3 px-3 py-2 rounded-xl transition-colors ${
+                        isHovered
+                          ? "bg-[var(--accent-action)]/15 text-[var(--accent-action)] border border-[var(--accent-action)]/30 shadow-sm"
+                          : "text-[var(--text-primary)] hover:bg-[var(--text-primary)]/5 border border-transparent"
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative w-12 h-12 rounded-lg overflow-hidden border border-[var(--border-color)] shrink-0 bg-[var(--card-bg)]">
+                          <img
+                            src={imgSrc}
+                            alt={ind.name}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute bottom-0.5 right-0.5 p-0.5 rounded bg-[var(--bg-primary)]/90 text-[var(--accent-action)]">
+                            {getIndustryIcon(ind.slug)}
+                          </span>
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold truncate block">
+                            {ind.name}
+                          </span>
+                          <span className="text-[10px] text-[var(--text-body)] opacity-75 line-clamp-1 font-normal">
+                            {ind.short_description}
+                          </span>
+                        </div>
+                      </div>
+                      <ArrowRight
+                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                          isHovered ? "translate-x-0.5 text-[var(--accent-action)]" : "opacity-40"
+                        }`}
+                      />
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="w-[340px] bg-[var(--card-bg)] border-l border-[var(--border-color)] p-6 flex flex-col justify-between shrink-0">
+              {activeIndustry ? (
+                <>
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-3">
+                      Featured Sector
+                    </span>
+                    <div className="aspect-[4/3] w-full rounded-xl overflow-hidden border border-[var(--border-color)] mb-4 bg-[var(--bg-primary)]">
+                      <img
+                        src={activeIndustry.image || getFallbackIndustryImage(activeIndustry.slug)}
+                        alt={activeIndustry.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <h4 className="text-base font-serif font-bold text-[var(--text-primary)] mb-2">
+                      {activeIndustry.name}
+                    </h4>
+                    <p className="text-xs text-[var(--text-body)] opacity-85 leading-relaxed font-normal">
+                      {activeIndustry.short_description}
+                    </p>
+                  </div>
+
+                  <div className="pt-5 mt-5 border-t border-[var(--border-color)]">
+                    <Link
+                      href={`/industries/${activeIndustry.slug}`}
+                      onClick={() => setActiveDesktopMenu(null)}
+                      className="w-full bg-[var(--accent-action)] text-[var(--bg-primary)] text-center text-xs font-bold py-2.5 px-3 rounded-xl hover:opacity-90 transition shadow-md flex items-center justify-center gap-1.5"
+                    >
+                      <span>Explore {activeIndustry.name}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </div>
+                </>
+              ) : (
+                <div className="text-xs text-[var(--text-body)] opacity-70">
+                  Hover an industry to preview our strategy.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* MOBILE MENU DRAWER */}
       {mobileMenuOpen && (
         <div className="xl:hidden absolute top-full left-0 w-full bg-[var(--bg-primary)] border-b border-[var(--border-color)] shadow-2xl max-h-[85vh] overflow-y-auto px-6 py-6 space-y-4 z-[110] text-[var(--text-primary)]">
-          {/* Mobile Services */}
           <div>
             <button
               onClick={() => toggleSection("services")}
@@ -647,14 +754,16 @@ export default function Header() {
             {openSection === "services" && (
               <div className="pl-3 pt-2 space-y-4 border-l-2 border-[var(--accent-action)] ml-2 my-2 text-xs">
                 {categories.map((cat, gIdx) => {
-                  const catServices = services.filter(
-                    (s) => s.category === cat
-                  );
+                  const catServices = services.filter((s) => s.category === cat);
                   return (
                     <div key={gIdx}>
-                      <span className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-2">
-                        {cat}
-                      </span>
+                      <Link
+                        href={`/services?category=${encodeURIComponent(cat)}`}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className="text-[10px] uppercase font-bold text-[var(--accent-action)] tracking-widest block mb-2 hover:underline"
+                      >
+                        {cat} →
+                      </Link>
                       <ul className="space-y-2 pl-1">
                         {catServices.map((srv, sIdx) => (
                           <li key={sIdx}>
@@ -678,7 +787,6 @@ export default function Header() {
             )}
           </div>
 
-          {/* Mobile Industries */}
           <div>
             <button
               onClick={() => toggleSection("industries")}
@@ -774,7 +882,7 @@ export default function Header() {
               href="https://clearbypolitical.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="flex justify-center items-center gap-2 w-full bg-[var(--card-bg)] border border-orange-500/50 text-[var(--text-primary)] py-3 text-sm font-bold rounded-lg hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all duration-300 shadow-sm"
+              className="group flex justify-center items-center gap-2 w-full bg-[var(--card-bg)] border border-orange-500/50 text-[var(--text-primary)] py-3 text-sm font-bold rounded-lg hover:bg-orange-500 hover:text-white hover:border-orange-500 transition-all duration-300 shadow-sm"
             >
               <span>Clearby Political</span>
               <ExternalLink className="w-4 h-4 text-orange-500 group-hover:text-white" />

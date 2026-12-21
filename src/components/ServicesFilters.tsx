@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Code,
   Megaphone,
@@ -26,16 +27,24 @@ interface ServiceItem {
   imageUrl?: string;
 }
 
+interface ServicesFiltersProps {
+  services?: ServiceItem[];
+  availableCategories?: string[];
+  initialCategory?: string;
+}
+
 const CATEGORY_META: Record<string, { h1: string; image: string; subtitle: string }> = {
   "digital marketing": {
     h1: "Digital Marketing Services",
     image: "/services/Digital-Marketing.png",
-    subtitle: "Search visibility (SEO, AEO & GEO), social media, content, and local discovery built for enquiries.",
+    subtitle:
+      "Search visibility (SEO, AEO & GEO), social media, content, and local discovery built for enquiries.",
   },
   "performance marketing & lead generation": {
     h1: "Performance Marketing & Lead Generation",
     image: "/services/Performance-Marketing.png",
-    subtitle: "Paid acquisition across Google, Meta, and direct channels focused on calls, bookings, and pipeline.",
+    subtitle:
+      "Paid acquisition across Google, Meta, and direct channels focused on calls, bookings, and pipeline.",
   },
   "business consulting": {
     h1: "Business Consulting & Advisory",
@@ -59,15 +68,64 @@ const CATEGORY_META: Record<string, { h1: string; image: string; subtitle: strin
   },
 };
 
-export default function ServicesFilters({ services = [] }: { services?: ServiceItem[] }) {
+function resolveCategoryImage(category: string, fallback?: string): string {
+  const normalized = category.trim().toLowerCase();
+  if (CATEGORY_META[normalized]?.image) return CATEGORY_META[normalized].image;
+  if (fallback && fallback.trim().length > 0) return fallback;
+  return "/services/Digital-Marketing.png";
+}
+
+export default function ServicesFilters({
+  services = [],
+  availableCategories,
+  initialCategory = "All",
+}: ServicesFiltersProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const gridRef = useRef<HTMLElement | null>(null);
+
   const safeServices = Array.isArray(services) ? services : [];
-  const [activeFilter, setActiveFilter] = useState("All");
 
   const uniqueCategories = Array.from(
-    new Set(safeServices.map((s) => s.category?.trim()).filter(Boolean))
+    new Set(
+      (availableCategories && availableCategories.length > 0
+        ? availableCategories
+        : safeServices.map((s) => s.category)
+      )
+        .map((c) => c?.trim())
+        .filter(Boolean)
+    )
   ) as string[];
 
   const filters = ["All", ...uniqueCategories];
+
+  const paramCategory = searchParams.get("category")?.trim() || initialCategory?.trim();
+  const matchedParam =
+    paramCategory &&
+    filters.find((f) => f.toLowerCase() === paramCategory.toLowerCase());
+
+  const [activeFilter, setActiveFilter] = useState<string>(matchedParam || "All");
+
+  useEffect(() => {
+    const nextFilter = matchedParam || "All";
+    setActiveFilter((prev) => (prev === nextFilter ? prev : nextFilter));
+  }, [matchedParam]);
+
+  const handleSelectCategory = (filter: string) => {
+    setActiveFilter(filter);
+
+    const params = new URLSearchParams(searchParams.toString());
+    if (filter === "All") {
+      params.delete("category");
+    } else {
+      params.set("category", filter);
+    }
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+
+    gridRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const filteredServices =
     activeFilter === "All"
@@ -86,7 +144,7 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
   const heroImage =
     activeFilter === "All"
       ? null
-      : activeMeta?.image || filteredServices[0]?.imageUrl || "/services/Digital-Marketing.png";
+      : resolveCategoryImage(activeFilter, filteredServices[0]?.imageUrl);
   const heroSubtitle =
     activeFilter === "All"
       ? null
@@ -114,15 +172,15 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
   return (
     <>
       {/* ACTIVE CATEGORY H1 + IMAGE */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-10">
+      <section ref={gridRef} className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-10 scroll-mt-28">
         <div className="rounded-3xl border border-[var(--border-color)] bg-[var(--card-bg)] p-6 md:p-10 shadow-lg flex flex-col lg:flex-row items-center justify-between gap-8">
           <div className="text-center lg:text-left max-w-2xl">
             <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--accent-action)] block mb-2">
               {activeFilter === "All" ? "All Categories" : activeFilter}
             </span>
-            <h1 className="text-3xl md:text-5xl font-serif font-bold text-[var(--text-primary)] tracking-tight mb-3">
+            <h2 className="text-3xl md:text-5xl font-serif font-bold text-[var(--text-primary)] tracking-tight mb-3">
               {heroHeading}
-            </h1>
+            </h2>
             {heroSubtitle && (
               <p className="text-sm md:text-base text-[var(--text-body)] opacity-90 leading-relaxed">
                 {heroSubtitle}
@@ -149,7 +207,8 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
             <button
               key={idx}
               type="button"
-              onClick={() => setActiveFilter(filter)}
+              aria-pressed={activeFilter === filter}
+              onClick={() => handleSelectCategory(filter)}
               className={`px-5 py-2.5 text-xs font-semibold border rounded-full transition-all duration-300 shadow-sm cursor-pointer ${
                 activeFilter === filter
                   ? "bg-[var(--accent-action)] text-[var(--bg-primary)] border-[var(--accent-action)] shadow-md scale-105"
@@ -173,19 +232,21 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
                 "Professional solution tailored to scale your business operations.";
 
               const displayTitle = service.sub_menu || service.title;
+              const cardImage = resolveCategoryImage(service.category, service.imageUrl);
 
               return (
-                <div
+                <Link
                   key={service.slug || idx}
-                  className="bg-[var(--card-bg)] p-8 border border-[var(--border-color)] shadow-xl rounded-2xl flex flex-col justify-between transition-all duration-300 hover:border-[var(--accent-action)] hover:shadow-2xl hover:-translate-y-1.5 group relative overflow-hidden"
+                  href={`/services/${service.slug}`}
+                  className="bg-[var(--card-bg)] p-8 border border-[var(--border-color)] shadow-xl rounded-2xl flex flex-col justify-between transition-all duration-300 hover:border-[var(--accent-action)] hover:shadow-2xl hover:-translate-y-1.5 group relative overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-action)]"
                 >
                   <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--accent-action)]/5 rounded-full blur-3xl group-hover:bg-[var(--accent-action)]/10 transition-colors pointer-events-none"></div>
 
                   <div className="relative z-10">
-                    {service.imageUrl ? (
+                    {cardImage ? (
                       <div className="w-full h-40 rounded-xl overflow-hidden border border-[var(--border-color)] mb-5 bg-[var(--bg-primary)]">
                         <img
-                          src={service.imageUrl}
+                          src={cardImage}
                           alt={displayTitle}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
@@ -206,14 +267,11 @@ export default function ServicesFilters({ services = [] }: { services?: ServiceI
                     </p>
                   </div>
 
-                  <Link
-                    href={`/services/${service.slug}`}
-                    className="relative z-10 inline-flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-action)] transition-colors mt-auto pt-5 border-t border-[var(--border-color)] w-full"
-                  >
+                  <div className="relative z-10 inline-flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-action)] transition-colors mt-auto pt-5 border-t border-[var(--border-color)] w-full">
                     <span>Explore Service</span>
                     <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
-                  </Link>
-                </div>
+                  </div>
+                </Link>
               );
             })
           ) : (

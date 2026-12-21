@@ -61,11 +61,18 @@ function getServiceImage(category?: string, imageUrl?: string | null): string {
   return "/services/Digital-Marketing.png";
 }
 
-async function getServices() {
-  const { data, error } = await supabase
+async function getServices(categoryFilter?: string) {
+  let query = supabase
     .from("services")
     .select("slug, title, sub_menu, category, h1, intro_paragraphs, menu_order, image_url")
     .order("menu_order", { ascending: true });
+
+  const trimmedCategory = categoryFilter?.trim();
+  if (trimmedCategory && trimmedCategory.toLowerCase() !== "all") {
+    query = query.ilike("category", trimmedCategory);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error fetching services Details:", JSON.stringify(error, null, 2));
@@ -87,8 +94,23 @@ async function getServices() {
   }));
 }
 
-export default async function ServicesPage() {
-  const services = await getServices();
+export default async function ServicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const resolvedSearchParams = await searchParams;
+  const selectedCategory = resolvedSearchParams?.category?.trim() || "";
+
+  const [allServices, filteredServices] = await Promise.all([
+    getServices(),
+    selectedCategory ? getServices(selectedCategory) : Promise.resolve(null),
+  ]);
+
+  const services = filteredServices ?? allServices;
+  const availableCategories = Array.from(
+    new Set(allServices.map((s) => s.category?.trim()).filter(Boolean))
+  );
 
   return (
     <div className="w-full flex flex-col bg-[var(--bg-primary)] transition-colors duration-300">
@@ -99,66 +121,22 @@ export default async function ServicesPage() {
         <span className="text-xs font-bold text-[var(--accent-action)] tracking-widest uppercase mb-4 block relative z-10">
           Our Capabilities
         </span>
+        <h1 className="text-4xl md:text-6xl font-serif font-bold text-[var(--text-primary)] mb-6 relative z-10 tracking-tight">
+          {selectedCategory ? selectedCategory : "Services & Solutions"}
+        </h1>
         <p className="text-[var(--text-body)] max-w-3xl mx-auto leading-relaxed text-base md:text-lg opacity-90 relative z-10">
           Comprehensive technology and digital marketing solutions, tailored to scale your business. From custom software engineering and AI automation to data-driven performance marketing, our specialists ensure technical precision and high-impact growth.
         </p>
       </section>
 
       {/* 2 & 3. DYNAMIC CATEGORY H1/IMAGE, FILTERS & SERVICES GRID */}
-      <ServicesFilters services={services} />
+      <ServicesFilters
+        services={services}
+        availableCategories={availableCategories}
+        initialCategory={selectedCategory || "All"}
+      />
 
-      {/* 4. STRATEGY & EXECUTION SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 w-full">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          <div className="bg-[var(--card-bg)] p-10 border border-[var(--border-color)] rounded-2xl shadow-lg transition-all hover:border-[var(--accent-action)]">
-            <h3 className="text-2xl font-serif font-bold text-[var(--text-primary)] mb-4 flex items-center gap-3">
-              Strategy & Consulting
-            </h3>
-            <p className="text-[var(--text-body)] text-sm mb-8 leading-relaxed opacity-90">
-              Strategic guidance designed to scale your operations and brand reach. We provide high-level consulting on tech architecture, go-to-market strategies, and brand positioning.
-            </p>
-            <ul className="space-y-4 text-sm text-[var(--text-primary)] font-bold">
-              <li className="flex items-center gap-3">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-action)]"></span>
-                Digital Transformation Strategy
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-action)]"></span>
-                Marketing & Growth Planning
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-action)]"></span>
-                Startup Setup Advisory
-              </li>
-            </ul>
-          </div>
-
-          <div className="bg-[var(--card-bg)] p-10 border border-[var(--border-color)] rounded-2xl shadow-lg transition-all hover:border-[var(--accent-action)]">
-            <h3 className="text-2xl font-serif font-bold text-[var(--text-primary)] mb-4 flex items-center gap-3">
-              Engineering & Execution
-            </h3>
-            <p className="text-[var(--text-body)] text-sm mb-8 leading-relaxed opacity-90">
-              Tactical execution and high-performance delivery. Our dedicated teams build robust software, launch targeted ad campaigns, and automate your workflows for maximum efficiency.
-            </p>
-            <ul className="space-y-4 text-sm text-[var(--text-primary)] font-bold">
-              <li className="flex items-center gap-3">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-action)]"></span>
-                Custom Software Development
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-action)]"></span>
-                AI Workflow Automation
-              </li>
-              <li className="flex items-center gap-3">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent-action)]"></span>
-                Performance Ad Campaigns
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. BOTTOM CTA */}
+      {/* 4. BOTTOM CTA */}
       <section className="w-full py-24 bg-[var(--card-bg)] border-t border-[var(--border-color)] px-4 sm:px-6 lg:px-8 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-r from-[var(--accent-action)]/5 to-transparent pointer-events-none"></div>
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-10 relative z-10">
