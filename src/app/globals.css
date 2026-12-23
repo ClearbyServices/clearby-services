@@ -2,21 +2,38 @@
 
 @layer base {
   :root {
-    --bg-primary: #F8FAFC;      /* Slate 50 */
-    --text-primary: #0F172A;    /* Slate 900 */
-    --text-body: #334155;       /* Slate 700 */
-    --card-bg: #FFFFFF;         /* Pure White */
-    --border-color: #E2E8F0;    /* Slate 200 */
-    --accent-action: #0284C7;   /* Bright Ocean Blue */
+    --bg-primary: #F8FAFC;        /* Slate 50 */
+    --surface-subtle: #F1F5F9;    /* Slate 100 */
+    --text-primary: #0F172A;      /* Slate 900 */
+    --text-body: #334155;         /* Slate 700 */
+    --card-bg: #FFFFFF;           /* Pure White */
+    --border-color: #CBD5E1;      /* Slate 300 (clearer card edges) */
+    --accent-action: #0369A1;     /* Sky 700 — safer AA contrast */
+    --accent-hover: #0284C7;      /* Sky 600 */
   }
 
   .dark {
-    --bg-primary: #0F172A;      /* Slate 900 */
-    --text-primary: #F8FAFC;    /* Slate 50 */
-    --text-body: #CBD5E1;       /* Slate 300 */
-    --card-bg: #1E293B;         /* Slate 800 */
-    --border-color: #334155;    /* Slate 700 */
-    --accent-action: #38BDF8;   /* Electric Cyan */
+    --bg-primary: #0F172A;        /* Slate 900 */
+    --surface-subtle: #162032;    /* Elevated Slate */
+    --text-primary: #F8FAFC;      /* Slate 50 */
+    --text-body: #CBD5E1;         /* Slate 300 */
+    --card-bg: #1E293B;           /* Slate 800 */
+    --border-color: #334155;      /* Slate 700 */
+    --accent-action: #38BDF8;     /* Electric Cyan */
+    --accent-hover: #7DD3FC;      /* Sky 300 */
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    body {
+      transition: none;
+    }
   }
 }
 
@@ -30,4 +47,9 @@ body {
 h1, h2, h3, h4, h5, h6 {
   color: var(--text-primary);
   font-family: var(--font-playfair), serif;
+}
+
+:where(a, button, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid var(--accent-action);
+  outline-offset: 2px;
 }

@@ -36,43 +36,64 @@ interface ServicesFiltersProps {
 const CATEGORY_META: Record<string, { h1: string; image: string; subtitle: string }> = {
   "digital marketing": {
     h1: "Digital Marketing Services",
-    image: "/services/Digital-Marketing.png",
+    image: "/all-services/Digital%20Marketing/Digital%20Marketing.png",
     subtitle:
       "Search visibility (SEO, AEO & GEO), social media, content, and local discovery built for enquiries.",
   },
   "performance marketing & lead generation": {
     h1: "Performance Marketing & Lead Generation",
-    image: "/services/Performance-Marketing.png",
+    image:
+      "/all-services/Performance%20Marketing%20%26%20Lead%20Generation/Performance%20Marketing%20%26%20Lead%20Generation.png",
     subtitle:
       "Paid acquisition across Google, Meta, and direct channels focused on calls, bookings, and pipeline.",
   },
   "business consulting": {
     h1: "Business Consulting & Advisory",
-    image: "/services/Business-Consulting.png",
-    subtitle: "Practical growth roadmaps, startup setup guidance, and go-to-market planning.",
+    image: "/all-services/Business%20Consulting/Business%20Consulting.png",
+    subtitle:
+      "Practical growth roadmaps, startup setup guidance, and go-to-market planning.",
   },
   "branding & design": {
     h1: "Branding & Design",
-    image: "/services/Branding-Design.png",
-    subtitle: "Cohesive identities, UI/UX systems, collateral, and print-ready brand assets.",
+    image: "/all-services/Branding%20%26%20Design/Branding%20%26%20Design.png",
+    subtitle:
+      "Cohesive identities, UI/UX systems, collateral, and print-ready brand assets.",
   },
   "technology & development": {
     h1: "Technology & Development",
-    image: "/services/Technology-Development.png",
-    subtitle: "Web platforms, full-stack engineering, e-commerce, mobile apps, and automation.",
+    image:
+      "/all-services/Technology%20%26%20Development/Technology%20%26%20Development.png",
+    subtitle:
+      "Web platforms, full-stack engineering, e-commerce, mobile apps, and automation.",
   },
   "video & media": {
     h1: "Video & Media Production",
-    image: "/services/Video-Media.png",
-    subtitle: "Commercial shoots, corporate films, event coverage, and visual storytelling.",
+    image: "/all-services/Video%20%26%20Media/Video%20%26%20Media.png",
+    subtitle:
+      "Commercial shoots, corporate films, event coverage, and visual storytelling.",
   },
 };
 
-function resolveCategoryImage(category: string, fallback?: string): string {
-  const normalized = category.trim().toLowerCase();
-  if (CATEGORY_META[normalized]?.image) return CATEGORY_META[normalized].image;
-  if (fallback && fallback.trim().length > 0) return fallback;
-  return "/services/Digital-Marketing.png";
+function normalizeAssetUrl(raw?: string): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("%20") || trimmed.includes("%26")) {
+    return trimmed;
+  }
+  return encodeURI(trimmed);
+}
+
+function resolveServiceImage(category: string, serviceImageUrl?: string): string {
+  const normalizedServiceUrl = normalizeAssetUrl(serviceImageUrl);
+  if (normalizedServiceUrl) return normalizedServiceUrl;
+
+  const normalizedCategory = (category || "").trim().toLowerCase();
+  if (CATEGORY_META[normalizedCategory]?.image) {
+    return CATEGORY_META[normalizedCategory].image;
+  }
+
+  return "/all-services/Digital%20Marketing/Digital%20Marketing.png";
 }
 
 export default function ServicesFilters({
@@ -144,7 +165,7 @@ export default function ServicesFilters({
   const heroImage =
     activeFilter === "All"
       ? null
-      : resolveCategoryImage(activeFilter, filteredServices[0]?.imageUrl);
+      : resolveServiceImage(activeFilter, filteredServices[0]?.imageUrl);
   const heroSubtitle =
     activeFilter === "All"
       ? null
@@ -153,20 +174,21 @@ export default function ServicesFilters({
   const getCategoryIcon = (category: string = "") => {
     const cat = category.toLowerCase();
     if (cat.includes("tech") || cat.includes("dev") || cat.includes("web") || cat.includes("app"))
-      return <Code className="w-5 h-5" />;
+      return <Code className="w-5 h-5" aria-hidden="true" />;
     if (cat.includes("market") || cat.includes("seo") || cat.includes("lead"))
-      return <Megaphone className="w-5 h-5" />;
+      return <Megaphone className="w-5 h-5" aria-hidden="true" />;
     if (cat.includes("ai") || cat.includes("automation") || cat.includes("data"))
-      return <Cpu className="w-5 h-5" />;
-    if (cat.includes("startup") || cat.includes("setup")) return <Rocket className="w-5 h-5" />;
+      return <Cpu className="w-5 h-5" aria-hidden="true" />;
+    if (cat.includes("startup") || cat.includes("setup"))
+      return <Rocket className="w-5 h-5" aria-hidden="true" />;
     if (cat.includes("graphic") || cat.includes("print") || cat.includes("brand"))
-      return <Palette className="w-5 h-5" />;
+      return <Palette className="w-5 h-5" aria-hidden="true" />;
     if (cat.includes("ui") || cat.includes("ux") || cat.includes("design"))
-      return <Layout className="w-5 h-5" />;
+      return <Layout className="w-5 h-5" aria-hidden="true" />;
     if (cat.includes("photo") || cat.includes("video") || cat.includes("media"))
-      return <Camera className="w-5 h-5" />;
-    if (cat.includes("consult")) return <Briefcase className="w-5 h-5" />;
-    return <Layers className="w-5 h-5" />;
+      return <Camera className="w-5 h-5" aria-hidden="true" />;
+    if (cat.includes("consult")) return <Briefcase className="w-5 h-5" aria-hidden="true" />;
+    return <Layers className="w-5 h-5" aria-hidden="true" />;
   };
 
   return (
@@ -203,9 +225,9 @@ export default function ServicesFilters({
       {/* 2. CATEGORY FILTERS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-16">
         <div className="flex flex-wrap justify-center gap-3">
-          {filters.map((filter, idx) => (
+          {filters.map((filter) => (
             <button
-              key={idx}
+              key={filter}
               type="button"
               aria-pressed={activeFilter === filter}
               onClick={() => handleSelectCategory(filter)}
@@ -232,15 +254,18 @@ export default function ServicesFilters({
                 "Professional solution tailored to scale your business operations.";
 
               const displayTitle = service.sub_menu || service.title;
-              const cardImage = resolveCategoryImage(service.category, service.imageUrl);
+              const cardImage = resolveServiceImage(service.category, service.imageUrl);
 
               return (
                 <Link
-                  key={service.slug || idx}
+                  key={`${service.slug}-${idx}`}
                   href={`/services/${service.slug}`}
                   className="bg-[var(--card-bg)] p-8 border border-[var(--border-color)] shadow-xl rounded-2xl flex flex-col justify-between transition-all duration-300 hover:border-[var(--accent-action)] hover:shadow-2xl hover:-translate-y-1.5 group relative overflow-hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-action)]"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-[var(--accent-action)]/5 rounded-full blur-3xl group-hover:bg-[var(--accent-action)]/10 transition-colors pointer-events-none"></div>
+                  <div
+                    aria-hidden="true"
+                    className="absolute top-0 right-0 w-32 h-32 bg-[var(--accent-action)]/5 rounded-full blur-3xl group-hover:bg-[var(--accent-action)]/10 transition-colors pointer-events-none"
+                  />
 
                   <div className="relative z-10">
                     {cardImage ? (
@@ -269,7 +294,10 @@ export default function ServicesFilters({
 
                   <div className="relative z-10 inline-flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-action)] transition-colors mt-auto pt-5 border-t border-[var(--border-color)] w-full">
                     <span>Explore Service</span>
-                    <ArrowRight className="w-4 h-4 transform group-hover:translate-x-1 transition-transform" />
+                    <ArrowRight
+                      className="w-4 h-4 transform group-hover:translate-x-1 transition-transform"
+                      aria-hidden="true"
+                    />
                   </div>
                 </Link>
               );
